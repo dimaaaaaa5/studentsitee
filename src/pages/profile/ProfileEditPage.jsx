@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { Save } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { BackLink, PageHeader } from '@/components/layout'
+import { AvatarEditor } from '@/components/features/profile/AvatarEditor'
+import { Button, Card, Field, Input, Select, TagInput, Textarea } from '@/components/ui'
+import { SKILL_SUGGESTIONS } from '@/data/projects'
+import { departmentOptions, instituteOptions, INTEREST_SUGGESTIONS, STUDY_YEARS } from '@/constants/university'
+import { useAuth } from '@/hooks/useAuth'
+
+const FIELDS = ['firstName', 'lastName', 'institute', 'department', 'year', 'specialty', 'group', 'bio', 'skills', 'interests', 'telegram', 'avatarTone', 'avatarUrl']
+
+function Section({ title, description, children }) {
+  return (
+    <Card as="section" aria-label={title} className="p-6 sm:p-8">
+      <h2 className="text-heading">{title}</h2>
+      {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+      <div className="mt-5 flex flex-col gap-5">{children}</div>
+    </Card>
+  )
+}
+
+export default function ProfileEditPage() {
+  const { user, updateProfile } = useAuth()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const welcome = params.get('welcome') === '1'
+  const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((f) => [f, f === 'year' ? String(user[f]) : (user[f] ?? '')])))
+  const [errors, setErrors] = useState({})
+  const [saving, setSaving] = useState(false)
+
+  const set = (key) => (value) => {
+    setValues((v) => ({ ...v, [key]: value, ...(key === 'institute' ? { department: '' } : {}) }))
+    setErrors((e) => ({ ...e, [key]: undefined }))
+  }
+  const patch = (obj) => setValues((v) => ({ ...v, ...obj }))
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    const found = {}
+    if (values.firstName.trim().length < 2) found.firstName = 'Вкажіть ім’я.'
+    if (values.lastName.trim().length < 2) found.lastName = 'Вкажіть прізвище.'
+    if (values.telegram && !/^@[a-zA-Z0-9_]{4,32}$/.test(values.telegram)) found.telegram = 'Формат: @username (латиниця, цифри, _).'
+    setErrors(found)
+    if (Object.keys(found).length) {
+      document.querySelector('[aria-invalid="true"]')?.focus()
+      return
+    }
+    setSaving(true)
+    await updateProfile({
+      ...values,
+      firstName: values.firstName.trim(),
+      lastName: values.lastName.trim(),
+      specialty: values.specialty.trim(),
+      group: values.group.trim().toUpperCase(),
+      bio: values.bio.trim(),
+      year: Number(values.year),
+    })
+    navigate('/profile', { replace: true, state: { message: welcome ? 'Профіль створено. Ласкаво просимо до LP Community!' : 'Зміни збережено.' } })
+  }
+
+  return (
+    <>
+      {!welcome && <BackLink to="/profile">Профіль</BackLink>}
+      <PageHeader
+        title={welcome ? `Вітаємо, ${user.firstNameVocative}!` : 'Редагування профілю'}
+        description={welcome ? 'Розкажіть трохи про себе — це допоможе знайти однодумців. Можна заповнити пізніше.' : 'Ці дані бачать інші студенти. Пошта прихована.'}
+      />
+      <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-5">
+        <Section title="Фото та ім’я">
+          <AvatarEditor name={`${values.firstName} ${values.lastName}`} avatarUrl={values.avatarUrl} avatarTone={values.avatarTone} onChange={patch} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Ім’я" required value={values.firstName} onChange={(e) => set('firstName')(e.target.value)} error={errors.firstName} maxLength={40} />
+            <Input label="Прізвище" required value={values.lastName} onChange={(e) => set('lastName')(e.target.value)} error={errors.lastName} maxLength={40} />
+          </div>
+        </Section>
+
+        <Section title="Навчання">
+          <Field id="profile-institute" label="Інститут (факультет)">
+            <Select options={instituteOptions()} value={values.institute} onChange={set('institute')} className="[&>button]:w-full [&>button]:whitespace-normal [&>button]:text-left [&_[role=listbox]]:w-full" />
+          </Field>
+          <Field id="profile-department" label="Кафедра">
+            <Select
+              options={[{ value: '', label: 'Не вказано' }, ...departmentOptions(values.institute)]}
+              value={values.department}
+              onChange={set('department')}
+              className="[&>button]:w-full [&_[role=listbox]]:w-full"
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field id="profile-year" label="Курс">
+              <Select options={STUDY_YEARS} value={values.year} onChange={set('year')} className="[&>button]:w-full" />
+            </Field>
+            <Input label="Спеціальність" placeholder="Комп’ютерні науки" value={values.specialty} onChange={(e) => set('specialty')(e.target.value)} maxLength={60} className="sm:col-span-2" />
+          </div>
+          <Input label="Група" placeholder="КН-11" value={values.group} onChange={(e) => set('group')(e.target.value)} maxLength={12} className="sm:max-w-48" />
+        </Section>
+
+        <Section title="Про себе">
+          <Textarea label="Коротко про себе" rows={3} maxLength={300} placeholder="Чим цікавитеся, що шукаєте в спільноті" value={values.bio} onChange={(e) => set('bio')(e.target.value)} hint={`${values.bio.length}/300`} />
+          <TagInput label="Навички" placeholder="React, Python, Figma…" value={values.skills} onChange={set('skills')} suggestions={SKILL_SUGGESTIONS} max={12} />
+          <TagInput label="Інтереси" placeholder="Хакатони, футбол…" value={values.interests} onChange={set('interests')} suggestions={INTEREST_SUGGESTIONS} max={12} />
+          <Input label="Telegram" placeholder="@username" value={values.telegram} onChange={(e) => set('telegram')(e.target.value.trim())} error={errors.telegram} hint="Необов’язково. Показується у вашому профілі." maxLength={33} />
+        </Section>
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button as={Link} to={welcome ? '/' : '/profile'} variant="secondary">
+            {welcome ? 'Пропустити' : 'Скасувати'}
+          </Button>
+          <Button type="submit" leftIcon={Save} loading={saving}>
+            Зберегти профіль
+          </Button>
+        </div>
+      </form>
+    </>
+  )
+}

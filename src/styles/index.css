@@ -1,0 +1,289 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/onest';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+@custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
+
+/*
+ * LP Community design tokens.
+ *
+ * Raw values live in CSS variables (--lp-*) so the theme can be switched at
+ * runtime via <html data-theme="dark|light">. Tailwind utilities are generated
+ * from @theme and point at those variables, e.g. bg-surface, text-muted,
+ * border-line, rounded-card, shadow-card, w-sidebar, h-header.
+ */
+
+/* ---------- Theme: dark (default, matches the template) ---------- */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --lp-bg: #0b1030;
+  --lp-bg-elevated: #0d1436;
+  --lp-surface: #121a45;
+  --lp-surface-2: #18225a;
+  --lp-surface-3: #1f2a6b;
+  --lp-field: #0a1030;
+  --lp-line: #24306a;
+  --lp-line-strong: #34428e;
+
+  --lp-text: #f4f6ff;
+  --lp-text-muted: #a3aed6;
+  --lp-text-subtle: #8390c4;
+
+  --lp-primary: #3b5bff;
+  --lp-primary-hover: #5270ff;
+  --lp-primary-active: #2f4ce0;
+  --lp-primary-fg: #ffffff;
+  --lp-link: #7d95ff;
+
+  --lp-overlay: rgb(5 8 26 / 0.72);
+
+  /* Readable text versions of the accent tones (used on tinted backgrounds) */
+  --lp-primary-fg-soft: #8ea2ff;
+  --lp-violet-fg: #b59cff;
+  --lp-green-fg: #5fd69a;
+  --lp-orange-fg: #ffa45c;
+  --lp-amber-fg: #f7d574;
+  --lp-pink-fg: #f47fae;
+  --lp-cyan-fg: #6ccdf0;
+  --lp-danger-fg: #ff8a8a;
+
+  --lp-gradient-hero: linear-gradient(135deg, #0a1032 0%, #141c5c 45%, #2a2a9a 75%, #4a2fb5 100%);
+  --lp-gradient-panel: linear-gradient(180deg, rgb(255 255 255 / 0.02), rgb(255 255 255 / 0));
+
+  --lp-shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.55);
+  --lp-shadow-pop: 0 24px 48px -16px rgb(0 0 0 / 0.7), 0 0 0 1px var(--lp-line);
+  --lp-shadow-glow: 0 0 0 1px rgb(59 91 255 / 0.55), 0 8px 28px -8px rgb(59 91 255 / 0.55);
+}
+
+/* ---------- Theme: light (proposed — derived from the dark palette) ---------- */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --lp-bg: #f3f5fd;
+  --lp-bg-elevated: #ffffff;
+  --lp-surface: #ffffff;
+  --lp-surface-2: #eef1fc;
+  --lp-surface-3: #e2e7fa;
+  --lp-field: #f7f8fe;
+  --lp-line: #dde2f4;
+  --lp-line-strong: #c3cbeb;
+
+  --lp-text: #0e1540;
+  --lp-text-muted: #4f5a87;
+  --lp-text-subtle: #5c6589;
+
+  --lp-primary: #3350f0;
+  --lp-primary-hover: #2a45d8;
+  --lp-primary-active: #223abd;
+  --lp-primary-fg: #ffffff;
+  --lp-link: #3350f0;
+
+  --lp-overlay: rgb(14 21 64 / 0.45);
+
+  --lp-primary-fg-soft: #2f49d9;
+  --lp-violet-fg: #5b2fd6;
+  --lp-green-fg: #137a47;
+  --lp-orange-fg: #b8530a;
+  --lp-amber-fg: #8a6400;
+  --lp-pink-fg: #b3245f;
+  --lp-cyan-fg: #0d6f94;
+  --lp-danger-fg: #c02626;
+
+  --lp-gradient-hero: linear-gradient(135deg, #1a2370 0%, #2c3aa8 50%, #5a3ccc 100%);
+  --lp-gradient-panel: linear-gradient(180deg, rgb(255 255 255 / 0), rgb(255 255 255 / 0));
+
+  --lp-shadow-card: 0 1px 2px rgb(14 21 64 / 0.04), 0 8px 24px -16px rgb(14 21 64 / 0.18);
+  --lp-shadow-pop: 0 24px 48px -16px rgb(14 21 64 / 0.25), 0 0 0 1px var(--lp-line);
+  --lp-shadow-glow: 0 0 0 1px rgb(51 80 240 / 0.45), 0 8px 24px -10px rgb(51 80 240 / 0.45);
+}
+
+@theme inline {
+  /* Typography */
+  --font-sans: 'Onest Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --text-display: 3rem;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 800;
+  --text-title: 1.875rem;
+  --text-title--line-height: 1.2;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 700;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.35;
+  --text-heading--font-weight: 700;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.4;
+
+  /* Surface & text colors (theme-aware) */
+  --color-bg: var(--lp-bg);
+  --color-bg-elevated: var(--lp-bg-elevated);
+  --color-surface: var(--lp-surface);
+  --color-surface-2: var(--lp-surface-2);
+  --color-surface-3: var(--lp-surface-3);
+  --color-field: var(--lp-field);
+  --color-line: var(--lp-line);
+  --color-line-strong: var(--lp-line-strong);
+  --color-fg: var(--lp-text);
+  --color-muted: var(--lp-text-muted);
+  --color-subtle: var(--lp-text-subtle);
+  --color-overlay: var(--lp-overlay);
+  --color-link: var(--lp-link);
+
+  --color-primary: var(--lp-primary);
+  --color-primary-hover: var(--lp-primary-hover);
+  --color-primary-active: var(--lp-primary-active);
+  --color-primary-fg: var(--lp-primary-fg);
+
+  /* Accent palette (category colors from the template) */
+  --color-violet: #7c4dff;
+  --color-green: #1fa463;
+  --color-orange: #f07a1a;
+  --color-amber: #f5c542;
+  --color-pink: #e0407f;
+  --color-cyan: #1fa5d6;
+  --color-danger: #dc2626;
+  --color-primary-soft-fg: var(--lp-primary-fg-soft);
+  --color-violet-fg: var(--lp-violet-fg);
+  --color-green-fg: var(--lp-green-fg);
+  --color-orange-fg: var(--lp-orange-fg);
+  --color-amber-fg: var(--lp-amber-fg);
+  --color-pink-fg: var(--lp-pink-fg);
+  --color-cyan-fg: var(--lp-cyan-fg);
+  --color-danger-fg: var(--lp-danger-fg);
+  --color-success: #22c55e;
+  --color-warning: #f5c542;
+
+  /* Layout sizes → w-sidebar, h-header, w-aside, max-w-content, ... */
+  --spacing-header: 4.5rem;
+  --spacing-sidebar: 16rem;
+  --spacing-sidebar-collapsed: 5.25rem;
+  --spacing-bottom-nav: 4.25rem;
+  --spacing-aside: 19.5rem;
+  --spacing-content: 90rem;
+
+  /* Radius */
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-panel: 1.5rem;
+
+  /* Shadows */
+  --shadow-card: var(--lp-shadow-card);
+  --shadow-pop: var(--lp-shadow-pop);
+  --shadow-glow: var(--lp-shadow-glow);
+
+  /* Motion */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 0.25s var(--ease-smooth) both;
+  --animate-fade-up: fade-up 0.35s var(--ease-smooth) both;
+  --animate-scale-in: scale-in 0.2s var(--ease-smooth) both;
+  --animate-slide-in-left: slide-in-left 0.3s var(--ease-smooth) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-progress: progress 1.2s var(--ease-smooth) infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  @keyframes progress {
+    0% { transform: translateX(-100%) scaleX(0.3); }
+    50% { transform: translateX(0%) scaleX(0.6); }
+    100% { transform: translateX(100%) scaleX(0.3); }
+  }
+}
+
+/* ---------- Base ---------- */
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply min-h-dvh bg-bg font-sans text-fg antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  h1, h2, h3, h4 {
+    @apply text-balance;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--lp-primary) 45%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--lp-primary);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  /* Thin themed scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--lp-line-strong) transparent;
+  }
+}
+
+/* ---------- Reusable utilities ---------- */
+@utility bg-hero {
+  background-image: var(--lp-gradient-hero);
+}
+
+@utility panel {
+  background-color: var(--lp-surface);
+  background-image: var(--lp-gradient-panel);
+  border: 1px solid var(--lp-line);
+  border-radius: var(--radius-card);
+}
+
+@utility skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--lp-surface-2) 0%,
+    var(--lp-surface-3) 50%,
+    var(--lp-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

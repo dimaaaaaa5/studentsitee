@@ -1,0 +1,17 @@
+import { Avatar } from '@/components/ui'
+import { cn } from '@/utils/cn'
+
+/** Single avatar for direct chats, two overlapped avatars for groups. */
+export function ConversationAvatar({ info, size = 'md', className }) {
+  if (info.isGroup) {
+    const [a, b] = info.members
+    return (
+      <span className={cn('relative inline-flex shrink-0', size === 'md' ? 'size-11' : 'size-9', className)} aria-label={info.title} role="img">
+        {a && <Avatar name={`${a.firstName} ${a.lastName}`} tone={a.avatarTone} size="xs" className="absolute top-0 left-0" />}
+        {b && <Avatar name={`${b.firstName} ${b.lastName}`} tone={b.avatarTone} size="xs" className="absolute right-0 bottom-0 rounded-full ring-2 ring-surface" />}
+      </span>
+    )
+  }
+  const s = info.student
+  return <Avatar name={info.title} tone={s?.avatarTone} size={size} status={s?.online ? 'online' : undefined} className={className} />
+}
