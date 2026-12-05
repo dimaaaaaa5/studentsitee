@@ -1,10 +1,7 @@
 import {
   AlarmClock,
-  Armchair,
   FileText,
-  HandHelping,
   NotebookPen,
-  Package,
   Award,
   BookOpen,
   Bot,
@@ -86,20 +83,4 @@ export const SUBJECTS = {
   electrical: { label: 'Електротехніка' },
   english: { label: 'Англійська мова' },
   economics: { label: 'Економіка' },
-}
-
-// ---- Marketplace (stage 5) ----
-export const MARKET_CATEGORIES = {
-  books: { label: 'Книги', tone: 'violet', icon: BookOpen },
-  electronics: { label: 'Електроніка', tone: 'cyan', icon: Laptop },
-  furniture: { label: 'Меблі', tone: 'amber', icon: Armchair },
-  services: { label: 'Студентські послуги', short: 'Послуги', tone: 'green', icon: HandHelping },
-  other: { label: 'Інше', tone: 'pink', icon: Package },
-}
-
-export const CONDITIONS = {
-  new: { label: 'Нове', tone: 'green' },
-  likeNew: { label: 'Як нове', tone: 'cyan' },
-  good: { label: 'Добрий стан', tone: 'primary' },
-  fair: { label: 'Задовільний', tone: 'amber' },
 }

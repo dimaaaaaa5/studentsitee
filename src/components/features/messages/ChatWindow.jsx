@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ArrowLeft, Info, MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar, EmptyState, IconButton } from '@/components/ui'
@@ -11,7 +11,8 @@ import { authorName } from './conversationHelpers'
 
 /** Header + history + composer for one conversation. */
 export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggleDetails }) {
-  const [typingId, setTypingId] = useState(null)
+  // «друкує…» з'явиться, коли бекенд надсилатиме подію набору тексту (WebSocket).
+  const typingId = null
 
   // Opening a conversation (and new messages arriving while it is open) marks it read.
   useEffect(() => {
@@ -47,7 +48,7 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
         empty={<EmptyState compact icon={MessageSquareText} title="Почніть розмову" description={`Напишіть перше повідомлення для ${info.title}.`} />}
       />
 
-      <ChatComposer key={c.id} autoFocus onSend={(text) => sendMessage(store, c.id, text, { onTyping: setTypingId })} />
+      <ChatComposer key={c.id} autoFocus onSend={(text) => sendMessage(store, c.id, text)} />
     </div>
   )
 }

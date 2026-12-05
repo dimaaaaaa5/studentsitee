@@ -4,7 +4,6 @@ const DETAIL_ROUTES = {
   community: (id) => `/communities/${id}`,
   project: (id) => `/projects/${id}`,
   resource: (id) => `/study/${id}`,
-  listing: (id) => `/market/${id}`,
 }
 
 export const itemHref = (type, id) => DETAIL_ROUTES[type]?.(id) ?? null

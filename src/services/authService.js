@@ -283,7 +283,7 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
   saveUsers(getUsers().map((u) => (u.id === userId ? { ...u, salt, passwordHash } : u)))
 }
 
-/** Removes this account's locally stored activity, messages and anonymous chats (not the account itself). */
+/** Removes this account's locally stored activity and messages (not the account itself). */
 export function clearAccountData(userId) {
   const prefix = `lp:${userId}:`
   Object.keys(localStorage)

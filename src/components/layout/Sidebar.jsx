@@ -1,9 +1,8 @@
 /* oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- backdrop click is a mouse shortcut; Esc and the close button cover keyboard users */
 import { useEffect } from 'react'
-import { MessagesSquare, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { IconButton } from '@/components/ui'
-import { AnonymousChatWidget } from '@/components/widgets/AnonymousChatWidget'
 import { MAIN_NAV } from '@/constants/navigation'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
@@ -80,17 +79,6 @@ export function Sidebar() {
         )}
       >
         <SidebarNav collapsed={collapsed} footer={collapseToggle} />
-        {collapsed ? (
-          <IconButton
-            icon={MessagesSquare}
-            label="Анонімний чат — розгорнути панель"
-            size="lg"
-            onClick={toggleSidebarCollapsed}
-            className="mx-auto border-violet/40 bg-violet/15 text-violet-fg hover:bg-violet/25"
-          />
-        ) : (
-          <AnonymousChatWidget className="min-h-64 flex-1" />
-        )}
       </aside>
     )
   }
@@ -113,7 +101,6 @@ export function Sidebar() {
           <IconButton icon={X} label="Закрити меню" variant="ghost" onClick={closeSidebar} />
         </div>
         <SidebarNav onNavigate={closeSidebar} />
-        <AnonymousChatWidget className="h-80 shrink-0" />
       </aside>
     </div>
   )

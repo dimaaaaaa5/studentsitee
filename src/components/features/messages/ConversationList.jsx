@@ -64,7 +64,7 @@ export function ConversationList({ conversations, onNewConversation, className }
         </ul>
       )}
       <p className="border-t border-line px-4 py-2.5 text-[0.6875rem] leading-snug text-subtle">
-        Демо: співрозмовники — тестові профілі, їхні відповіді генеруються автоматично. Листування зберігається лише в цьому браузері.
+        Поки немає сервера, листування зберігається лише в цьому браузері.
       </p>
     </div>
   )

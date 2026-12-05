@@ -24,11 +24,3 @@ export function plural(n, [one, few, many]) {
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return few
   return many
 }
-
-const uah = new Intl.NumberFormat('uk-UA')
-
-/** 9500 → "9 500 ₴", 0 → "Безкоштовно", services → "300 ₴/год", "від 400 ₴". */
-export function formatPrice({ price, priceUnit, priceFrom }) {
-  if (price === 0) return 'Безкоштовно'
-  return `${priceFrom ? 'від ' : ''}${uah.format(price)} ₴${priceUnit ? `/${priceUnit}` : ''}`
-}

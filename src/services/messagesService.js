@@ -1,10 +1,10 @@
 /**
  * Direct & group messaging — local demo.
  * Conversations are stored per account in localStorage. Recipients are mock students,
- * so their replies are simulated. A real backend would replace the store with
+ * (no simulated replies). A real backend would replace the store with
  * GET /conversations, POST /conversations/:id/messages and a WebSocket for new messages.
  */
-import { DEMO_REPLIES, seedConversations } from '@/data/conversations'
+import { seedConversations } from '@/data/conversations'
 import { createPersistentStore } from './createStore'
 
 const stores = new Map()
@@ -41,23 +41,12 @@ export function markUnread(store, id) {
 export const toggleMute = (store, id) => update(store, id, (c) => ({ ...c, muted: !c.muted }))
 export const deleteConversation = (store, id) => store.set((list) => list.filter((c) => c.id !== id))
 
-/** Send a message; a simulated reply arrives a moment later (demo only). */
-export function sendMessage(store, conversationId, text, { onTyping } = {}) {
+/** Send a message. Replies will arrive from the backend (WebSocket) once it exists. */
+export function sendMessage(store, conversationId, text) {
   const trimmed = text.trim()
   if (!trimmed) return
   const now = new Date().toISOString()
   update(store, conversationId, (c) => ({ ...c, lastReadAt: now, messages: [...c.messages, { id: newId(), authorId: 'me', text: trimmed, sentAt: now }] }))
-
-  const conv = store.getSnapshot().find((c) => c.id === conversationId)
-  if (!conv) return
-  const replier = conv.participantIds[Math.floor(Math.random() * conv.participantIds.length)]
-  onTyping?.(replier)
-  setTimeout(() => {
-    if (!store.getSnapshot().some((c) => c.id === conversationId)) return
-    const reply = DEMO_REPLIES[Math.floor(Math.random() * DEMO_REPLIES.length)]
-    update(store, conversationId, (c) => ({ ...c, messages: [...c.messages, { id: newId(), authorId: replier, text: reply, sentAt: new Date().toISOString() }] }))
-    onTyping?.(null)
-  }, 1600 + Math.random() * 1200)
 }
 
 /** Open an existing direct conversation with a student, or create an empty one. */

@@ -1,6 +1,6 @@
 /* oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- combobox pattern: focus stays in the input, options are navigated via aria-activedescendant */
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, CalendarDays, FolderKanban, Megaphone, Search, Store, Users, X } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, FolderKanban, Megaphone, Search, Users, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { MAIN_NAV } from '@/constants/navigation'
 import { useClickOutside } from '@/hooks/useClickOutside'
@@ -8,7 +8,7 @@ import { useOpenItem } from '@/hooks/useOpenItem'
 import { searchContent } from '@/services/contentService'
 import { cn } from '@/utils/cn'
 
-const TYPE_ICONS = { announcement: Megaphone, event: CalendarDays, community: Users, project: FolderKanban, resource: BookOpen, listing: Store }
+const TYPE_ICONS = { announcement: Megaphone, event: CalendarDays, community: Users, project: FolderKanban, resource: BookOpen }
 
 /**
  * Header search (combobox). Searches announcements, events, communities, projects and

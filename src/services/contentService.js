@@ -5,8 +5,6 @@ import { respond } from './api'
 import { allEvents } from './eventsService'
 import { projectsStore } from './projectsService'
 import { RESOURCES } from '@/data/resources'
-import { marketStore } from './marketService'
-import { LISTINGS } from '@/data/market'
 import { PROJECTS } from '@/data/projects'
 
 const allProjects = () => [...projectsStore.getSnapshot(), ...PROJECTS]
@@ -83,13 +81,6 @@ export function searchContent(query, limitPerType = 4) {
       type: 'resource',
       label: 'Навчання',
       items: RESOURCES.filter((r) => match(r.title, r.description, r.author)).map((r) => ({ id: r.id, title: r.title, meta: r.author })),
-    },
-    {
-      type: 'listing',
-      label: 'Ринок',
-      items: [...marketStore.getSnapshot(), ...LISTINGS]
-        .filter((l) => !l.sold && match(l.title, l.description))
-        .map((l) => ({ id: l.id, title: l.title, meta: l.seller.name })),
     },
   ]
     .map((group) => ({ ...group, items: group.items.slice(0, limitPerType) }))

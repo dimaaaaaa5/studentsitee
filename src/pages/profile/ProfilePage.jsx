@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Bookmark, CalendarDays, FolderKanban, Pencil, Sparkles, Store, Users } from 'lucide-react'
+import { Bookmark, CalendarDays, FolderKanban, Pencil, Sparkles, Users } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { ContentWithAside } from '@/components/layout'
 import { ProfileDetails } from '@/components/features/profile/ProfileDetails'
@@ -12,7 +12,6 @@ import { useActivity } from '@/hooks/useActivity'
 import { useAuth } from '@/hooks/useAuth'
 import { useOpenItem } from '@/hooks/useOpenItem'
 import { useStore } from '@/hooks/useStore'
-import { marketStore } from '@/services/marketService'
 import { projectsStore } from '@/services/projectsService'
 
 const COMPLETENESS_FIELDS = ['department', 'specialty', 'group', 'bio', 'skills', 'interests']
@@ -23,7 +22,6 @@ export default function ProfilePage() {
   const { joinedCommunities, goingEvents, joinedProjects, savedResources } = useActivity()
   const open = useOpenItem()
   const myProjects = useStore(projectsStore).filter((p) => p.ownerId === user.id)
-  const myListings = useStore(marketStore).filter((l) => l.ownerId === user.id)
 
   const communities = useMemo(() => COMMUNITIES.filter((c) => joinedCommunities.includes(c.id)), [joinedCommunities])
   const missing = COMPLETENESS_FIELDS.filter((f) => (Array.isArray(user[f]) ? user[f].length === 0 : !user[f]))
@@ -34,7 +32,6 @@ export default function ProfilePage() {
     { icon: CalendarDays, label: 'Події', value: goingEvents.length, to: '/events?mine=1' },
     { icon: FolderKanban, label: 'Проєкти', value: joinedProjects.length + myProjects.length, to: '/projects?mine=1' },
     { icon: Bookmark, label: 'Збережені', value: savedResources.length, to: '/study?saved=1' },
-    { icon: Store, label: 'Оголошення', value: myListings.length, to: '/market?scope=mine' },
   ]
 
   const aside = (

@@ -6,7 +6,6 @@ import {
   Megaphone,
   Menu,
   MessageSquare,
-  Store,
   Users,
 } from 'lucide-react'
 
@@ -19,7 +18,6 @@ export const MAIN_NAV = [
   { to: '/projects', label: 'Проєкти', icon: FolderKanban },
   { to: '/communities', label: 'Спільноти', icon: Users },
   { to: '/events', label: 'Події', icon: CalendarDays },
-  { to: '/market', label: 'Ринок', icon: Store },
 ]
 
 // Mobile bottom bar: the most used sections + a button that opens the full menu.

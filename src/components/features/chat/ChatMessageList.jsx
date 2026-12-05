@@ -9,7 +9,7 @@ import { TypingIndicator } from './TypingIndicator'
  * Message history with day separators and grouped bubbles.
  *  - isMine(m): own messages go right
  *  - renderAvatar(m) / getAuthorName(m): shown for others' messages (first in a group)
- *  - mineClassName: colour of own bubbles (primary for DMs, violet for anonymous)
+ *  - mineClassName: colour of own bubbles
  */
 export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName, typing, typingLabel, mineClassName = 'bg-primary text-primary-fg', empty, className }) {
   const endRef = useRef(null)
