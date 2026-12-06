@@ -35,6 +35,13 @@ export default function ProfileEditPage() {
   }
   const patch = (obj) => setValues((v) => ({ ...v, ...obj }))
 
+  // Фото зберігається одразу (як на більшості сайтів), а не лише після «Зберегти»,
+  // щоб аватар у шапці оновився відразу і не зникав, якщо вийти зі сторінки.
+  const changeAvatar = async (obj) => {
+    if ('avatarUrl' in obj) await updateProfile({ avatarUrl: obj.avatarUrl })
+    patch(obj)
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     const found = {}
@@ -47,7 +54,8 @@ export default function ProfileEditPage() {
       return
     }
     setSaving(true)
-    await updateProfile({
+    try {
+      await updateProfile({
       ...values,
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
@@ -55,7 +63,12 @@ export default function ProfileEditPage() {
       group: values.group.trim().toUpperCase(),
       bio: values.bio.trim(),
       year: Number(values.year),
-    })
+      })
+    } catch (err) {
+      setErrors({ form: err.message })
+      setSaving(false)
+      return
+    }
     navigate('/profile', { replace: true, state: { message: welcome ? 'Профіль створено. Ласкаво просимо до LP Community!' : 'Зміни збережено.' } })
   }
 
@@ -68,7 +81,7 @@ export default function ProfileEditPage() {
       />
       <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-5">
         <Section title="Фото та ім’я">
-          <AvatarEditor name={`${values.firstName} ${values.lastName}`} avatarUrl={values.avatarUrl} avatarTone={values.avatarTone} onChange={patch} />
+          <AvatarEditor name={`${values.firstName} ${values.lastName}`} avatarUrl={values.avatarUrl} avatarTone={values.avatarTone} onChange={changeAvatar} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Ім’я" required value={values.firstName} onChange={(e) => set('firstName')(e.target.value)} error={errors.firstName} maxLength={40} />
             <Input label="Прізвище" required value={values.lastName} onChange={(e) => set('lastName')(e.target.value)} error={errors.lastName} maxLength={40} />
@@ -103,6 +116,11 @@ export default function ProfileEditPage() {
           <Input label="Telegram" placeholder="@username" value={values.telegram} onChange={(e) => set('telegram')(e.target.value.trim())} error={errors.telegram} hint="Необов’язково. Показується у вашому профілі." maxLength={33} />
         </Section>
 
+        {errors.form && (
+          <p role="alert" className="rounded-control border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger-fg">
+            {errors.form}
+          </p>
+        )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button as={Link} to={welcome ? '/' : '/profile'} variant="secondary">
             {welcome ? 'Пропустити' : 'Скасувати'}

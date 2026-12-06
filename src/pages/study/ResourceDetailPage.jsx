@@ -45,7 +45,6 @@ function PrimaryAction({ resource: r }) {
       <Button leftIcon={Download} onClick={() => downloadOutline(r)}>
         Завантажити зміст (.md)
       </Button>
-      <p className="text-xs text-subtle">Демо-версія: завантажується опис і зміст матеріалу.</p>
     </div>
   )
 }

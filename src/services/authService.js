@@ -4,7 +4,8 @@
  * Accounts live in this browser's localStorage. There is no server, no real e-mail, and
  * anyone with access to the browser can read or change this data. Passwords are stored as
  * salted SHA-256 only so they are not kept in plain text; client-side hashing is NOT a
- * security measure. Verification codes are returned to the UI because no e-mail is sent.
+ * security measure. Until e-mail sending exists, verification codes are printed to the
+ * browser console in dev mode only (never shown in the UI).
  *
  * Every function is async and mirrors an endpoint a real backend would provide
  * (POST /auth/login, /auth/register/start, /auth/verify, /auth/password/reset, …),
@@ -171,10 +172,7 @@ export const loginDemo = () => login({ ...DEMO_ACCOUNT, remember: true })
 
 // ---------- e-mail verification (registration / password reset) ----------
 
-/**
- * Creates a 6-digit code. A real backend would e-mail it and never return it;
- * in this demo it is returned so the UI can display it.
- */
+/** Creates a 6-digit code. The backend will e-mail it; until then it is logged in dev mode. */
 export async function requestCode({ email, purpose }) {
   await ensureDemoAccount()
   await delay(600)
@@ -184,14 +182,13 @@ export async function requestCode({ email, purpose }) {
 
   const exists = Boolean(findUser(e))
   if (purpose === 'register' && exists) throw new AuthError('email-taken', 'Акаунт з цією поштою вже існує. Увійдіть або відновіть пароль.')
-  if (purpose === 'reset' && !exists) {
-    // A real API would answer the same either way; the demo has nothing to "send".
-    return { demoCode: null }
-  }
+  // Same answer whether or not the account exists (don't reveal registered e-mails).
+  if (purpose === 'reset' && !exists) return { expiresAt: Date.now() + CODE_TTL_MS }
 
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0')
   session.set(PENDING_KEY, { email: e, purpose, code, expiresAt: Date.now() + CODE_TTL_MS, attempts: 0, verified: false })
-  return { demoCode: code, expiresAt: Date.now() + CODE_TTL_MS }
+  if (import.meta.env.DEV) console.info(`[dev] Код підтвердження для ${e}: ${code}`)
+  return { expiresAt: Date.now() + CODE_TTL_MS }
 }
 
 export async function verifyCode({ email, purpose, code }) {
@@ -258,7 +255,7 @@ export async function updateProfile(userId, patch) {
   await delay(400)
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => PROFILE_FIELDS.includes(k)))
   let updated = null
-  saveUsers(
+  const saved = saveUsers(
     getUsers().map((u) => {
       if (u.id !== userId) return u
       updated = { ...u, profile: { ...u.profile, ...clean } }
@@ -266,6 +263,7 @@ export async function updateProfile(userId, patch) {
     }),
   )
   if (!updated) throw new AuthError('not-found', 'Користувача не знайдено.')
+  if (!saved) throw new AuthError('save-failed', 'Не вдалося зберегти зміни. Спробуйте менше фото або оновіть сторінку.')
   return toPublicUser(updated)
 }
 

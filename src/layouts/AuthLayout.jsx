@@ -2,13 +2,7 @@ import { Outlet } from 'react-router-dom'
 import { RouteTitle } from '@/components/layout/RouteTitle'
 import { Logo, NavigationProgress } from '@/components/layout'
 
-// Feature list from slide 1 of the presentation.
-const FEATURES = [
-  'Оголошення', 'Проєкти', 'Навчання', 'Події', 'Спорт',
-  'Ринок', 'Компанія', 'Знайомства', 'Анонімний чат', 'База знань',
-]
-
-/** Gradient landing shell: welcome copy on the left, auth card on the right. */
+/** Gradient auth shell: university logo on top, auth card centred. */
 export function AuthLayout() {
   return (
     // The landing is always dark (as in the template), regardless of the app theme.
@@ -22,28 +16,11 @@ export function AuthLayout() {
       <div className="relative mx-auto flex min-h-dvh max-w-content flex-col px-5 py-6 sm:px-10">
         <Logo className="[&_span]:text-white [&_svg]:text-white" />
 
-        <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1.15fr_minmax(0,28rem)] lg:gap-16">
-          <section className="animate-fade-up">
-            <h1 className="text-[2.25rem] leading-[1.1] font-extrabold tracking-tight sm:text-display">
-              Ласкаво просимо до спільноти Львівської політехніки!
-            </h1>
-            <p className="mt-5 max-w-xl text-lg text-white/75">
-              Твій простір для навчання, можливостей, проєктів, спілкування та розвитку.
-            </p>
-            <ul className="mt-8 hidden max-w-lg grid-cols-2 gap-x-10 gap-y-3 sm:grid">
-              {FEATURES.map((f) => (
-                <li key={f} className="flex items-center gap-3 text-lg font-medium">
-                  <span className="size-2.5 rounded-full bg-[#7d95ff]" aria-hidden />
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="animate-fade-up [animation-delay:80ms]">
+        <main className="flex flex-1 items-center justify-center py-10">
+          <section className="w-full max-w-md animate-fade-up">
             <Outlet />
           </section>
-        </div>
+        </main>
       </div>
     </div>
   )

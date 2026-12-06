@@ -3,9 +3,8 @@ import { Mail, UserRound } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthCard } from '@/components/features/auth/AuthCard'
 import { Button, Checkbox, Input, PasswordInput } from '@/components/ui'
-import { DemoNotice } from '@/components/widgets/DemoNotice'
 import { useAuth } from '@/hooks/useAuth'
-import { DEMO_ACCOUNT, validateUniversityEmail } from '@/services/authService'
+import { validateUniversityEmail } from '@/services/authService'
 
 export default function LoginPage() {
   const { login, loginDemo } = useAuth()
@@ -94,14 +93,13 @@ export default function LoginPage() {
         <Button type="submit" size="lg" fullWidth loading={loading}>
           Увійти
         </Button>
-        <Button variant="ghost" fullWidth leftIcon={UserRound} onClick={handleDemo} disabled={loading} className="text-white/70 hover:bg-white/5 hover:text-white">
-          Увійти як демо-студент
-        </Button>
+        {/* Тестовий вхід — лише під час розробки (npm run dev), у зібраному сайті його немає. */}
+        {import.meta.env.DEV && (
+          <Button variant="ghost" fullWidth leftIcon={UserRound} onClick={handleDemo} disabled={loading} className="text-white/70 hover:bg-white/5 hover:text-white">
+            Увійти як тестовий студент
+          </Button>
+        )}
       </form>
-
-      <DemoNotice title="Локальна демоверсія" className="mt-5">
-        Акаунти зберігаються лише в цьому браузері — це не захищена автентифікація. Демо-акаунт: {DEMO_ACCOUNT.email} / {DEMO_ACCOUNT.password}
-      </DemoNotice>
 
       <p className="mt-6 text-center text-white/70">
         Ще немає акаунта?{' '}

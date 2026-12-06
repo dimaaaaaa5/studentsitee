@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button, OtpInput } from '@/components/ui'
-import { DemoNotice } from '@/components/widgets/DemoNotice'
 
 const RESEND_SECONDS = 30
 
 /**
  * Shared "enter the code" step for registration and password recovery.
- * The demo code is displayed because no e-mail is actually sent.
  */
-export function CodeStep({ email, demoCode, onVerify, onResend, onBack }) {
+export function CodeStep({ email, onVerify, onResend, onBack }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -46,13 +44,8 @@ export function CodeStep({ email, demoCode, onVerify, onResend, onBack }) {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <p className="text-white/75">
-        Ми б надіслали 6-значний код на <strong className="text-white">{email}</strong>.
+        Ми надіслали 6-значний код на <strong className="text-white">{email}</strong>.
       </p>
-      {demoCode && (
-        <DemoNotice title="Лист не надсилається">
-          Це локальна демоверсія без сервера, тому код показано тут: <strong className="font-mono text-base tracking-widest">{demoCode}</strong>
-        </DemoNotice>
-      )}
       <OtpInput value={code} onChange={(v) => (setCode(v), setError(''))} error={error} autoFocus disabled={loading} />
       {error && (
         <p role="alert" className="text-sm text-danger-fg">

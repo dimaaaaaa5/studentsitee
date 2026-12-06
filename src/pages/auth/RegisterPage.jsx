@@ -22,8 +22,8 @@ function EmailStep({ initialEmail, onDone }) {
     if (v) return setError(v)
     setLoading(true)
     try {
-      const { demoCode } = await requestCode({ email, purpose: 'register' })
-      onDone(email.trim().toLowerCase(), demoCode)
+      await requestCode({ email, purpose: 'register' })
+      onDone(email.trim().toLowerCase())
     } catch (err) {
       setError(err.message)
       setLoading(false)
@@ -123,7 +123,6 @@ export default function RegisterPage() {
   const { requestCode, verifyCode } = useAuth()
   const [step, setStep] = useState(0)
   const [email, setEmail] = useState('')
-  const [demoCode, setDemoCode] = useState(null)
 
   return (
     <AuthCard>
@@ -133,9 +132,8 @@ export default function RegisterPage() {
       {step === 0 && (
         <EmailStep
           initialEmail={email}
-          onDone={(e, code) => {
+          onDone={(e) => {
             setEmail(e)
-            setDemoCode(code)
             setStep(1)
           }}
         />
@@ -143,12 +141,11 @@ export default function RegisterPage() {
       {step === 1 && (
         <CodeStep
           email={email}
-          demoCode={demoCode}
           onVerify={async (code) => {
             await verifyCode({ email, purpose: 'register', code })
             setStep(2)
           }}
-          onResend={async () => setDemoCode((await requestCode({ email, purpose: 'register' })).demoCode)}
+          onResend={() => requestCode({ email, purpose: 'register' })}
           onBack={() => setStep(0)}
         />
       )}

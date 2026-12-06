@@ -5,7 +5,6 @@ import { AuthCard } from '@/components/features/auth/AuthCard'
 import { CodeStep } from '@/components/features/auth/CodeStep'
 import { PasswordRules } from '@/components/features/auth/PasswordRules'
 import { Button, Input, PasswordInput, Stepper } from '@/components/ui'
-import { DemoNotice } from '@/components/widgets/DemoNotice'
 import { useAuth } from '@/hooks/useAuth'
 import { isPasswordValid, validateUniversityEmail } from '@/services/authService'
 
@@ -18,8 +17,6 @@ export default function ForgotPasswordPage() {
   const location = useLocation()
   const [step, setStep] = useState(0)
   const [email, setEmail] = useState(location.state?.email ?? '')
-  const [demoCode, setDemoCode] = useState(null)
-  const [noAccount, setNoAccount] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [pw, setPw] = useState({ password: '', confirm: '' })
@@ -30,14 +27,9 @@ export default function ForgotPasswordPage() {
     if (v) return setError(v)
     setLoading(true)
     setError('')
-    const { demoCode: code } = await requestCode({ email, purpose: 'reset' })
+    // Відповідь однакова, чи існує акаунт, — щоб не розкривати, які пошти зареєстровані.
+    await requestCode({ email, purpose: 'reset' })
     setLoading(false)
-    if (!code) {
-      setNoAccount(true)
-      return
-    }
-    setNoAccount(false)
-    setDemoCode(code)
     setStep(1)
   }
 
@@ -63,16 +55,7 @@ export default function ForgotPasswordPage() {
       {step === 0 && (
         <form onSubmit={sendCode} noValidate className="flex flex-col gap-4">
           <p className="text-white/75">Вкажіть пошту, з якою ви реєструвалися. Ми надішлемо код для встановлення нового пароля.</p>
-          <Input type="email" size="lg" placeholder="student@lpnu.ua" leftIcon={Mail} value={email} onChange={(e) => (setEmail(e.target.value), setError(''), setNoAccount(false))} error={error} aria-label="Корпоративна пошта" autoFocus />
-          {noAccount && (
-            <DemoNotice title="Акаунт не знайдено в цьому браузері">
-              У демоверсії акаунти зберігаються локально. Перевірте пошту або{' '}
-              <Link to="/register" className="font-semibold underline">
-                зареєструйтеся
-              </Link>
-              .
-            </DemoNotice>
-          )}
+          <Input type="email" size="lg" placeholder="student@lpnu.ua" leftIcon={Mail} value={email} onChange={(e) => (setEmail(e.target.value), setError(''))} error={error} aria-label="Корпоративна пошта" autoFocus />
           <Button type="submit" size="lg" fullWidth loading={loading}>
             Надіслати код
           </Button>
@@ -82,12 +65,11 @@ export default function ForgotPasswordPage() {
       {step === 1 && (
         <CodeStep
           email={email}
-          demoCode={demoCode}
           onVerify={async (code) => {
             await verifyCode({ email, purpose: 'reset', code })
             setStep(2)
           }}
-          onResend={async () => setDemoCode((await requestCode({ email, purpose: 'reset' })).demoCode)}
+          onResend={() => requestCode({ email, purpose: 'reset' })}
           onBack={() => setStep(0)}
         />
       )}

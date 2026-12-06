@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { KeyRound, LogOut, Moon, PanelLeftClose, Sun, Trash2 } from 'lucide-react'
+import { KeyRound, LogOut, Moon, PanelLeftClose, Sun } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/layout'
 import { PasswordRules } from '@/components/features/auth/PasswordRules'
-import { Button, Card, Checkbox, ConfirmDialog, PasswordInput, RadioGroup } from '@/components/ui'
-import { DemoNotice } from '@/components/widgets/DemoNotice'
+import { Button, Card, Checkbox, PasswordInput, RadioGroup } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useTheme } from '@/hooks/useTheme'
 import { useUI } from '@/hooks/useUI'
@@ -104,10 +103,9 @@ function ChangePasswordForm() {
 }
 
 export default function SettingsPage() {
-  const { user, logout, clearAccountData } = useAuth()
+  const { user, logout } = useAuth()
   const { isSidebarCollapsed, setSidebarCollapsed } = useUI()
   const navigate = useNavigate()
-  const [confirmClear, setConfirmClear] = useState(false)
 
   return (
     <>
@@ -135,12 +133,8 @@ export default function SettingsPage() {
           <ChangePasswordForm />
         </Section>
 
-        <Section title="Дані та сесія">
-          <DemoNotice className="mb-5">Усі дані цієї демоверсії зберігаються лише в цьому браузері. Сервера ще немає.</DemoNotice>
+        <Section title="Сесія">
           <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" leftIcon={Trash2} onClick={() => setConfirmClear(true)}>
-              Очистити мої локальні дані
-            </Button>
             <Button
               variant="ghost"
               leftIcon={LogOut}
@@ -154,18 +148,6 @@ export default function SettingsPage() {
           </div>
         </Section>
       </div>
-      <ConfirmDialog
-        open={confirmClear}
-        onClose={() => setConfirmClear(false)}
-        onConfirm={() => {
-          clearAccountData()
-          // Reload so every in-memory store re-reads the now empty storage.
-          window.location.assign('/')
-        }}
-        title="Очистити локальні дані?"
-        description="Буде видалено ваші підписки, вподобання, збережені матеріали, повідомлення та анонімні розмови в цьому браузері. Акаунт і профіль залишаться."
-        confirmLabel="Очистити"
-      />
     </>
   )
 }

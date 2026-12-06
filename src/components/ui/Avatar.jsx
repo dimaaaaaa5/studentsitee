@@ -21,8 +21,8 @@ function toneFromName(name = '') {
 
 /** Round avatar: image if available, otherwise colored initials ("ДА"). */
 export function Avatar({ name = '', src, size = 'md', tone, status, className }) {
-  const [failed, setFailed] = useState(false)
-  const showImage = src && !failed
+  const [failedSrc, setFailedSrc] = useState(null)
+  const showImage = src && src !== failedSrc
   const resolvedTone = tone ?? toneFromName(name)
 
   return (
@@ -37,7 +37,7 @@ export function Avatar({ name = '', src, size = 'md', tone, status, className })
         aria-label={name}
       >
         {showImage ? (
-          <img src={src} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
+          <img src={src} alt="" className="size-full object-cover" onError={() => setFailedSrc(src)} />
         ) : (
           getInitials(name)
         )}

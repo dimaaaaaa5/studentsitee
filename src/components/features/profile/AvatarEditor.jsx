@@ -17,7 +17,16 @@ export function AvatarEditor({ name, avatarUrl, avatarTone, onChange }) {
     if (!file) return
     try {
       setError('')
-      onChange({ avatarUrl: await fileToAvatarDataUrl(file) })
+      await onChange({ avatarUrl: await fileToAvatarDataUrl(file) })
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const removePhoto = async () => {
+    try {
+      setError('')
+      await onChange({ avatarUrl: null })
     } catch (err) {
       setError(err.message)
     }
@@ -32,7 +41,7 @@ export function AvatarEditor({ name, avatarUrl, avatarTone, onChange }) {
             {avatarUrl ? 'Змінити фото' : 'Завантажити фото'}
           </Button>
           {avatarUrl && (
-            <Button size="sm" variant="ghost" leftIcon={Trash2} onClick={() => onChange({ avatarUrl: null })}>
+            <Button size="sm" variant="ghost" leftIcon={Trash2} onClick={removePhoto}>
               Прибрати фото
             </Button>
           )}
@@ -41,7 +50,7 @@ export function AvatarEditor({ name, avatarUrl, avatarTone, onChange }) {
         {!avatarUrl && (
           <ToneSwatchPicker label="Колір аватара" value={avatarTone} onChange={(t) => onChange({ avatarTone: t })} tones={TONES} />
         )}
-        <p className="text-xs text-subtle">JPG, PNG або WebP до 5 МБ. Фото обрізається до квадрата й зберігається лише в цьому браузері.</p>
+        <p className="text-xs text-subtle">JPG, PNG або WebP до 5 МБ. Фото обрізається до квадрата.</p>
         {error && (
           <p role="alert" className="text-meta text-danger">
             {error}

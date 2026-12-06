@@ -11,8 +11,9 @@ const write = (storage, key, value) => {
   try {
     if (value === undefined) storage.removeItem(key)
     else storage.setItem(key, JSON.stringify(value))
+    return true
   } catch {
-    /* storage full or unavailable */
+    return false // storage full or unavailable
   }
 }
 

@@ -1,6 +1,6 @@
 /**
  * Reads an image file and returns a square, centre-cropped JPEG data URL (default 256px).
- * Keeps avatars small enough for local demo storage.
+ * Keeps avatars small (~20–40 КБ) so they are cheap to store and upload.
  */
 export function fileToAvatarDataUrl(file, size = 256) {
   return new Promise((resolve, reject) => {

@@ -95,7 +95,7 @@ export default function ProfilePage() {
         />
         <ProfileDetails profile={user} />
         <p className="text-xs text-subtle">
-          Пошта {user.email} видима лише вам. Дані профілю зберігаються локально в цьому браузері (демоверсія).
+          Пошта {user.email} видима лише вам.
         </p>
       </div>
     </ContentWithAside>

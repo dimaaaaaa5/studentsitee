@@ -50,7 +50,8 @@ export const router = createBrowserRouter([
               { path: 'profile/edit', handle: { title: 'Редагування профілю' }, lazy: page(() => import('@/pages/profile/ProfileEditPage')) },
               { path: 'students/:id', handle: { title: 'Профіль студента' }, lazy: page(() => import('@/pages/profile/StudentProfilePage')) },
               { path: 'settings', handle: { title: 'Налаштування' }, lazy: page(() => import('@/pages/settings/SettingsPage')) },
-              { path: 'ui-kit', handle: { title: 'UI Kit' }, lazy: page(() => import('@/pages/ui-kit/UiKitPage')) },
+              // Сторінка компонентів для розробників — лише в режимі розробки.
+              ...(import.meta.env.DEV ? [{ path: 'ui-kit', handle: { title: 'UI Kit' }, lazy: page(() => import('@/pages/ui-kit/UiKitPage')) }] : []),
               { path: '*', handle: { title: 'Сторінку не знайдено' }, lazy: page(() => import('@/pages/errors/NotFoundPage')) },
             ],
           },
