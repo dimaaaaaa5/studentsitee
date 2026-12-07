@@ -42,7 +42,8 @@ export function FeedbackForm() {
           <Textarea
             aria-label="Ваша ідея"
             placeholder="Напишіть вашу ідею…"
-            rows={3}
+            rows={4}
+            resizable={false}
             maxLength={MAX}
             value={text}
             onChange={(e) => {

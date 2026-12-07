@@ -40,7 +40,8 @@ export function Input({
   )
 }
 
-export function Textarea({ id: idProp, label, hint, error, required, className, rows = 4, ...props }) {
+/** `resizable={false}` — fixed height with a scrollbar; otherwise the user can stretch it, but only up to max-h-80. */
+export function Textarea({ id: idProp, label, hint, error, required, className, rows = 4, resizable = true, ...props }) {
   const autoId = useId()
   const id = idProp ?? autoId
 
@@ -52,7 +53,7 @@ export function Textarea({ id: idProp, label, hint, error, required, className, 
         required={required}
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={cn(controlClasses, 'resize-y px-4 py-3 text-[0.9375rem] leading-relaxed')}
+        className={cn(controlClasses, 'max-h-80 overflow-y-auto px-4 py-3 text-[0.9375rem] leading-relaxed', resizable ? 'resize-y' : 'resize-none')}
         {...props}
       />
     </Field>
