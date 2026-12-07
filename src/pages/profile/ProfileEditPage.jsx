@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BackLink, PageHeader } from '@/components/layout'
 import { AvatarEditor } from '@/components/features/profile/AvatarEditor'
 import { Button, Card, Field, Input, Select, TagInput, Textarea } from '@/components/ui'
-import { SKILL_SUGGESTIONS } from '@/data/projects'
+import { SKILL_SUGGESTIONS } from '@/constants/projects'
 import { departmentOptions, instituteOptions, INTEREST_SUGGESTIONS, STUDY_YEARS } from '@/constants/university'
 import { useAuth } from '@/hooks/useAuth'
 

@@ -7,11 +7,12 @@ import { ProfileHeader } from '@/components/features/profile/ProfileHeader'
 import { Button, Card } from '@/components/ui'
 import { AccentListItem } from '@/components/widgets/AccentListItem'
 import { SectionCard } from '@/components/widgets/SectionCard'
-import { COMMUNITIES } from '@/data/communities'
 import { useActivity } from '@/hooks/useActivity'
+import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
 import { useOpenItem } from '@/hooks/useOpenItem'
 import { useStore } from '@/hooks/useStore'
+import { getCommunities } from '@/services/communitiesService'
 import { eventsStore } from '@/services/eventsService'
 import { projectsStore } from '@/services/projectsService'
 
@@ -25,7 +26,8 @@ export default function ProfilePage() {
   const myProjects = useStore(projectsStore).filter((p) => p.ownerId === user.id)
   const myEvents = useStore(eventsStore).filter((e) => e.ownerId === user.id)
 
-  const communities = useMemo(() => COMMUNITIES.filter((c) => joinedCommunities.includes(c.id)), [joinedCommunities])
+  const { data: allCommunities } = useAsync(getCommunities)
+  const communities = useMemo(() => (allCommunities ?? []).filter((c) => joinedCommunities.includes(c.id)), [allCommunities, joinedCommunities])
   const missing = COMPLETENESS_FIELDS.filter((f) => (Array.isArray(user[f]) ? user[f].length === 0 : !user[f]))
   const completeness = Math.round(((COMPLETENESS_FIELDS.length - missing.length) / COMPLETENESS_FIELDS.length) * 100)
 

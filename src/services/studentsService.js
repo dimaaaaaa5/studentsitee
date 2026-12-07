@@ -8,6 +8,15 @@ export async function getStudent(id) {
   return respond({ ...s, fullName: `${s.firstName} ${s.lastName}` }, 250)
 }
 
+/**
+ * Synchronous lookup for chat headers and message authors.
+ * With the backend this becomes a cache filled by getStudent / searchStudents.
+ */
+export function findStudent(id) {
+  const s = STUDENTS.find((x) => x.id === id)
+  return s ? { ...s, fullName: `${s.firstName} ${s.lastName}` } : undefined
+}
+
 export function searchStudents(q) {
   const query = q.trim().toLowerCase()
   return STUDENTS.filter((s) => !query || `${s.firstName} ${s.lastName} ${s.specialty}`.toLowerCase().includes(query)).map((s) => ({

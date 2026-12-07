@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { ArrowLeft, Info, MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar, EmptyState, IconButton } from '@/components/ui'
-import { getStudent } from '@/data/students'
 import { markRead, sendMessage } from '@/services/messagesService'
+import { findStudent } from '@/services/studentsService'
 import { ChatComposer } from '../chat/ChatComposer'
 import { ChatMessageList } from '../chat/ChatMessageList'
 import { ConversationAvatar } from './ConversationAvatar'
@@ -38,8 +38,8 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
         renderAvatar={
           info.isGroup
             ? (m) => {
-                const s = getStudent(m.authorId)
-                return s ? <Avatar name={`${s.firstName} ${s.lastName}`} tone={s.avatarTone} size="xs" /> : null
+                const s = findStudent(m.authorId)
+                return s ? <Avatar name={s.fullName} tone={s.avatarTone} size="xs" /> : null
               }
             : undefined
         }

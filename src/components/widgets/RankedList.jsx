@@ -2,10 +2,11 @@ import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui'
 
 /** Title + rows of "label ……… count" links ("Популярні теми"). */
-export function RankedList({ title, items }) {
+export function RankedList({ title, items, empty }) {
   return (
     <Card as="section" aria-label={title} className="p-5">
       <h2 className="mb-3 text-heading">{title}</h2>
+      {items.length === 0 && empty && <p className="text-sm text-muted">{empty}</p>}
       <ol className="-mx-2 flex flex-col">
         {items.map((item) => (
           <li key={item.id}>

@@ -11,13 +11,12 @@ import { AccentListItem } from '@/components/widgets/AccentListItem'
 import { SearchField } from '@/components/widgets/SearchField'
 import { EVENT_TYPES, toOptions } from '@/constants/categories'
 import { tone } from '@/constants/theme'
-import { EVENTS } from '@/data/events'
 import { useActivity } from '@/hooks/useActivity'
 import { useAuth } from '@/hooks/useAuth'
 import { usePreview } from '@/hooks/usePreview'
 import { useQueryState } from '@/hooks/useQueryState'
 import { useStore } from '@/hooks/useStore'
-import { eventsStore, filterEvents } from '@/services/eventsService'
+import { eventsStore, filterEvents, withSharedEvents } from '@/services/eventsService'
 import { cn } from '@/utils/cn'
 import { nextSearchParams } from '@/utils/searchParams'
 import {
@@ -73,10 +72,7 @@ export default function EventsPage() {
 
   const filtered = useMemo(
     () =>
-      filterEvents(
-        [...myEvents, ...EVENTS].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)),
-        { q, type, onlyGoing: mine === '1', goingIds: goingEvents, userId: user.id },
-      ),
+      filterEvents(withSharedEvents(myEvents), { q, type, onlyGoing: mine === '1', goingIds: goingEvents, userId: user.id }),
     [myEvents, q, type, mine, goingEvents, user.id],
   )
 

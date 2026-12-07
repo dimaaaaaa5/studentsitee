@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { NOTIFICATIONS } from '@/data/notifications'
 import { useAuth } from '@/hooks/useAuth'
 import { usePersistentState } from '@/hooks/usePersistentState'
-import { delay } from '@/services/api'
+import { getNotifications } from '@/services/notificationsService'
 import { NotificationsContext } from './contexts'
 
 const EMPTY = []
@@ -16,9 +15,9 @@ export function NotificationsProvider({ children }) {
 
   useEffect(() => {
     let active = true
-    delay(300).then(() => {
+    getNotifications().then((list) => {
       if (!active) return
-      setItems(NOTIFICATIONS)
+      setItems(list)
       setLoading(false)
     })
     return () => {
@@ -30,7 +29,7 @@ export function NotificationsProvider({ children }) {
     (id) => setReadIds((ids) => (ids.includes(id) ? ids : [...ids, id])),
     [setReadIds],
   )
-  const markAllRead = useCallback(() => setReadIds(NOTIFICATIONS.map((n) => n.id)), [setReadIds])
+  const markAllRead = useCallback(() => setReadIds(items.map((n) => n.id)), [items, setReadIds])
 
   const value = useMemo(() => {
     const list = items.map((n) => ({ ...n, read: readIds.includes(n.id) }))

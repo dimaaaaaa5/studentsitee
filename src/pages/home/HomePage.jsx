@@ -10,14 +10,14 @@ import { WelcomeBanner } from '@/components/features/dashboard/WelcomeBanner'
 import { FeedbackForm } from '@/components/widgets/FeedbackForm'
 import { ProfileCard } from '@/components/widgets/ProfileCard'
 import { RankedList } from '@/components/widgets/RankedList'
-import { POPULAR_TOPICS } from '@/data/topics'
 import { useActivity } from '@/hooks/useActivity'
+import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useStore } from '@/hooks/useStore'
-import { eventsStore } from '@/services/eventsService'
+import { getPopularTopics } from '@/services/contentService'
+import { eventsStore, withSharedEvents } from '@/services/eventsService'
 import { projectsStore } from '@/services/projectsService'
-import { EVENTS } from '@/data/events'
 import { isToday } from '@/utils/date'
 
 export default function HomePage() {
@@ -26,7 +26,8 @@ export default function HomePage() {
   const { joinedCommunities, goingEvents, joinedProjects } = useActivity()
   const myProjects = useStore(projectsStore)
   const myEvents = useStore(eventsStore)
-  const eventsToday = [...myEvents, ...EVENTS].filter((e) => isToday(e.startsAt)).length
+  const eventsToday = withSharedEvents(myEvents).filter((e) => isToday(e.startsAt)).length
+  const { data: topics } = useAsync(getPopularTopics)
 
   const aside = (
     <>
@@ -34,11 +35,11 @@ export default function HomePage() {
         user={user}
         stats={[
           { label: 'Спільноти', value: joinedCommunities.length },
-          { label: 'Події', value: goingEvents.length },
+          { label: 'Події', value: goingEvents.length + myEvents.filter((e) => e.ownerId === user.id).length },
           { label: 'Проєкти', value: joinedProjects.length + myProjects.filter((p) => p.ownerId === user.id).length },
         ]}
       />
-      <RankedList title="Популярні теми" items={POPULAR_TOPICS} />
+      <RankedList title="Популярні теми" items={topics ?? []} empty="Тем поки немає" />
       <EventsCalendarWidget />
       <FeedbackForm />
     </>

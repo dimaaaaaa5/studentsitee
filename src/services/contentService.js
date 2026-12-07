@@ -6,6 +6,7 @@ import { allEvents } from './eventsService'
 import { projectsStore } from './projectsService'
 import { RESOURCES } from '@/data/resources'
 import { PROJECTS } from '@/data/projects'
+import { POPULAR_TOPICS } from '@/data/topics'
 
 const allProjects = () => [...projectsStore.getSnapshot(), ...PROJECTS]
 
@@ -31,6 +32,9 @@ export const getUpcomingEvents = (limit = 4) => {
 
 /** All events (for the calendar widget). */
 export const getEvents = () => respond(allEvents())
+
+/** «Популярні теми» на головній. */
+export const getPopularTopics = () => respond(POPULAR_TOPICS, 200)
 
 export const getRecentProjects = (limit = 3) => respond(allProjects().sort(byDateDesc('updatedAt')).slice(0, limit))
 

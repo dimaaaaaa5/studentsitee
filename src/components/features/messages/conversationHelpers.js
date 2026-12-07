@@ -1,12 +1,12 @@
-import { getStudent } from '@/data/students'
+import { findStudent } from '@/services/studentsService'
 
 /** Display info for a conversation (title, avatar source, online state). */
 export function describeConversation(c) {
   if (c.type === 'group') {
-    const members = c.participantIds.map(getStudent).filter(Boolean)
+    const members = c.participantIds.map(findStudent).filter(Boolean)
     return { title: c.title, members, isGroup: true, subtitle: `${members.length + 1} учасники` }
   }
-  const s = getStudent(c.participantIds[0])
+  const s = findStudent(c.participantIds[0])
   return {
     title: s ? `${s.firstName} ${s.lastName}` : 'Студент',
     student: s,
@@ -17,6 +17,5 @@ export function describeConversation(c) {
 }
 
 export const authorName = (id) => {
-  const s = getStudent(id)
-  return s ? `${s.firstName} ${s.lastName}` : ''
+  return findStudent(id)?.fullName ?? ''
 }

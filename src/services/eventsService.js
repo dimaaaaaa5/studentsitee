@@ -5,8 +5,10 @@ import { createPersistentStore } from './createStore'
 /** Events created by the student (persisted locally). */
 export const eventsStore = createPersistentStore('lp-user-events', [])
 
-export const allEvents = () =>
-  [...eventsStore.getSnapshot(), ...EVENTS].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+/** Events created by the student + the shared list, sorted by start time. */
+export const withSharedEvents = (userEvents) => [...userEvents, ...EVENTS].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+
+export const allEvents = () => withSharedEvents(eventsStore.getSnapshot())
 
 export async function createEvent(input, user) {
   await delay(400)
