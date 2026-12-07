@@ -12,6 +12,7 @@ import { useActivity } from '@/hooks/useActivity'
 import { useAuth } from '@/hooks/useAuth'
 import { useOpenItem } from '@/hooks/useOpenItem'
 import { useStore } from '@/hooks/useStore'
+import { eventsStore } from '@/services/eventsService'
 import { projectsStore } from '@/services/projectsService'
 
 const COMPLETENESS_FIELDS = ['department', 'specialty', 'group', 'bio', 'skills', 'interests']
@@ -22,6 +23,7 @@ export default function ProfilePage() {
   const { joinedCommunities, goingEvents, joinedProjects, savedResources } = useActivity()
   const open = useOpenItem()
   const myProjects = useStore(projectsStore).filter((p) => p.ownerId === user.id)
+  const myEvents = useStore(eventsStore).filter((e) => e.ownerId === user.id)
 
   const communities = useMemo(() => COMMUNITIES.filter((c) => joinedCommunities.includes(c.id)), [joinedCommunities])
   const missing = COMPLETENESS_FIELDS.filter((f) => (Array.isArray(user[f]) ? user[f].length === 0 : !user[f]))
@@ -29,7 +31,7 @@ export default function ProfilePage() {
 
   const stats = [
     { icon: Users, label: 'Спільноти', value: joinedCommunities.length, to: '/communities?mine=1' },
-    { icon: CalendarDays, label: 'Події', value: goingEvents.length, to: '/events?mine=1' },
+    { icon: CalendarDays, label: 'Події', value: goingEvents.length + myEvents.length, to: '/events?mine=1' },
     { icon: FolderKanban, label: 'Проєкти', value: joinedProjects.length + myProjects.length, to: '/projects?mine=1' },
     { icon: Bookmark, label: 'Збережені', value: savedResources.length, to: '/study?saved=1' },
   ]

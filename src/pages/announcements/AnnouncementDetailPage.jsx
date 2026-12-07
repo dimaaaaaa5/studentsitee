@@ -174,8 +174,8 @@ export default function AnnouncementDetailPage() {
             )}
 
             <div className="mt-6 space-y-4 text-[1.0625rem] leading-relaxed text-fg/90">
-              {item.body.map((p) => (
-                <p key={p}>{p}</p>
+              {item.body.map((p, i) => (
+                <p key={i}>{p}</p>
               ))}
             </div>
           </div>

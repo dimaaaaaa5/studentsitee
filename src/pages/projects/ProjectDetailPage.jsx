@@ -89,7 +89,7 @@ export default function ProjectDetailPage() {
   const status = PROJECT_STATUS[project.status]
   const isOwner = Boolean(project.ownerId) && project.ownerId === user.id
   const isMember = !isOwner && isProjectMember(project.id)
-  const members = isMember ? [...project.members, { name: fullName, role: 'Учасник' }] : project.members
+  const members = isMember ? [...project.members, { userId: user.id, name: fullName, role: 'Учасник' }] : project.members
   const isFull = members.length >= project.maxMembers
   const canJoin = !isOwner && !isMember && project.status !== 'done' && !isFull
 
@@ -115,7 +115,7 @@ export default function ProjectDetailPage() {
         <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={members.length} aria-valuemax={project.maxMembers} aria-label="Заповненість команди">
           <div className={cn('h-full rounded-full bg-gradient-to-r transition-[width] duration-500', getTone(project.tone).gradient)} style={{ width: `${Math.min(100, (members.length / project.maxMembers) * 100)}%` }} />
         </div>
-        <MemberList members={members} currentUserName={fullName} />
+        <MemberList members={members} currentUser={user} />
       </Card>
       <Card className="p-5">
         <h2 className="mb-3 text-heading">Інформація</h2>
@@ -159,8 +159,8 @@ export default function ProjectDetailPage() {
             <Card as="section" aria-label="Про проєкт" className="p-6 sm:p-8">
               <h2 className="mb-3 text-heading">Про проєкт</h2>
               <div className="space-y-3 leading-relaxed break-words text-fg/90">
-                {project.details.map((p) => (
-                  <p key={p}>{p}</p>
+                {project.details.map((p, i) => (
+                  <p key={i}>{p}</p>
                 ))}
               </div>
             </Card>

@@ -39,7 +39,7 @@ export async function createProject(input, user) {
     tone: input.tone,
     skills: input.skills,
     lookingFor: input.lookingFor,
-    members: [{ name: user.fullName, role: 'Автор проєкту' }],
+    members: [{ userId: user.id, name: user.fullName, role: 'Автор проєкту' }],
     maxMembers: Number(input.maxMembers),
     createdAt: now,
     updatedAt: now,

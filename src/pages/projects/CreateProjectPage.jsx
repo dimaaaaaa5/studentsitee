@@ -72,7 +72,7 @@ export default function CreateProjectPage() {
     tone: values.tone,
     skills: values.skills,
     lookingFor: values.lookingFor,
-    members: [{ name: fullName, role: 'Автор проєкту' }],
+    members: [{ userId: user.id, name: fullName, role: 'Автор проєкту' }],
     maxMembers: Number(values.maxMembers),
     ownerId: user.id,
   }
