@@ -1,14 +1,10 @@
 import { useState } from 'react'
-import { KeyRound, LogOut, Moon, PanelLeftClose, Sun } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { KeyRound } from 'lucide-react'
 import { PageHeader } from '@/components/layout'
 import { PasswordRules } from '@/components/features/auth/PasswordRules'
-import { Button, Card, Checkbox, PasswordInput, RadioGroup } from '@/components/ui'
+import { Button, Card, PasswordInput } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
-import { useTheme } from '@/hooks/useTheme'
-import { useUI } from '@/hooks/useUI'
 import { isPasswordValid } from '@/services/authService'
-import { cn } from '@/utils/cn'
 
 function Section({ title, description, children }) {
   return (
@@ -17,34 +13,6 @@ function Section({ title, description, children }) {
       {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       <div className="mt-5">{children}</div>
     </Card>
-  )
-}
-
-function ThemeChoice() {
-  const { theme, setTheme } = useTheme()
-  const options = [
-    { value: 'dark', label: 'Темна', icon: Moon },
-    { value: 'light', label: 'Світла', icon: Sun },
-  ]
-  return (
-    <RadioGroup
-      label="Тема"
-      value={theme}
-      onChange={setTheme}
-      options={options}
-      className="grid max-w-md grid-cols-2 gap-3"
-      renderOption={({ label, icon: Icon }, checked) => (
-        <span
-          className={cn(
-            'flex items-center gap-3 rounded-control border p-4 font-medium transition-colors',
-            checked ? 'border-primary bg-primary/10' : 'border-line hover:border-line-strong',
-          )}
-        >
-          <Icon className="size-5 text-link" aria-hidden />
-          {label}
-        </span>
-      )}
-    />
   )
 }
 
@@ -103,49 +71,14 @@ function ChangePasswordForm() {
 }
 
 export default function SettingsPage() {
-  const { user, logout } = useAuth()
-  const { isSidebarCollapsed, setSidebarCollapsed } = useUI()
-  const navigate = useNavigate()
+  const { user } = useAuth()
 
   return (
     <>
       <PageHeader title="Налаштування" description={`Обліковий запис ${user.email}`} />
       <div className="flex max-w-3xl flex-col gap-5">
-        <Section title="Вигляд">
-          <ThemeChoice />
-          {/* The sidebar can only be collapsed on large screens */}
-          <div className="hidden lg:block">
-            <Checkbox
-              className="mt-5"
-              label="Згорнута бічна панель"
-              description="На великих екранах показувати лише іконки меню."
-              checked={isSidebarCollapsed}
-              onChange={setSidebarCollapsed}
-            />
-            <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-              <PanelLeftClose className="size-3.5" aria-hidden />
-              Також можна згорнути кнопкою внизу меню.
-            </p>
-          </div>
-        </Section>
-
         <Section title="Пароль" description="Змініть пароль до свого облікового запису.">
           <ChangePasswordForm />
-        </Section>
-
-        <Section title="Сесія">
-          <div className="flex flex-wrap gap-3">
-            <Button
-              variant="ghost"
-              leftIcon={LogOut}
-              onClick={async () => {
-                await logout()
-                navigate('/login', { replace: true })
-              }}
-            >
-              Вийти з акаунта
-            </Button>
-          </div>
         </Section>
       </div>
     </>
