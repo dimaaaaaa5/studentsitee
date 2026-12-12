@@ -1,6 +1,6 @@
 import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
-import { RESOURCES } from '@/data/resources'
-import { respond } from './api'
+import { supabase } from '@/lib/supabase'
+import { run } from './api'
 
 export const RESOURCE_SORTS = [
   { value: 'popular', label: 'Популярні' },
@@ -13,21 +13,43 @@ export const COURSE_OPTIONS = [
   ...[1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} курс` })),
 ]
 
-export const getResources = () => respond(RESOURCES)
+const fromRow = (r) => ({
+  id: r.id,
+  type: r.type,
+  title: r.title,
+  subject: r.subject,
+  course: r.course,
+  author: r.author,
+  authorInfo: r.author_info,
+  description: r.description,
+  toc: r.toc ?? [],
+  pages: r.pages ?? undefined,
+  format: r.format ?? undefined,
+  level: r.level ?? undefined,
+  url: r.url ?? undefined,
+  filePath: r.file_path ?? undefined,
+  downloads: r.downloads,
+  rating: r.rating == null ? 0 : Number(r.rating),
+  // Підручники мають примірники в бібліотеці.
+  copies: r.type === 'textbook' || r.copies_total != null ? { total: r.copies_total ?? 0, available: r.copies_available ?? 0 } : undefined,
+  shelf: r.shelf ?? undefined,
+  updatedAt: r.updated_at,
+})
+
+const table = () => supabase.from('resources').select('*')
+
+export const getResources = async () => (await run(table().order('updated_at', { ascending: false }))).map(fromRow)
 
 export async function getResource(id) {
-  const item = RESOURCES.find((r) => r.id === id)
-  if (!item) throw new Error('not-found')
-  return respond(item, 250)
+  const rows = await run(table().eq('id', id)).catch(() => [])
+  if (!rows[0]) throw new Error('not-found')
+  return fromRow(rows[0])
 }
 
-export const getRelatedResources = (item, limit = 4) =>
-  respond(
-    RESOURCES.filter((r) => r.id !== item.id && r.subject === item.subject)
-      .concat(RESOURCES.filter((r) => r.id !== item.id && r.subject !== item.subject && r.type === item.type))
-      .slice(0, limit),
-    200,
-  )
+export async function getRelatedResources(item, limit = 4) {
+  const all = (await getResources()).filter((r) => r.id !== item.id)
+  return [...all.filter((r) => r.subject === item.subject), ...all.filter((r) => r.subject !== item.subject && r.type === item.type)].slice(0, limit)
+}
 
 const popularity = (r) => r.downloads ?? (r.copies ? r.copies.total * 100 : 1500)
 
@@ -59,10 +81,18 @@ const toFileName = (title) =>
     .replace(/^-|-$/g, '')
 
 /**
- * Download for notes / methodicals. The mock has no real PDFs, so the file is a Markdown
- * outline generated from the resource data — honest about what it is.
+ * Download for notes / methodicals: the PDF from storage, or (if there is no file yet)
+ * a Markdown outline generated from the resource data.
  */
-export function downloadOutline(r) {
+export async function downloadOutline(r) {
+  // Якщо персонал завантажив PDF у сховище — віддаємо справжній файл.
+  if (r.filePath) {
+    const { data, error } = await supabase.storage.from('resources').createSignedUrl(r.filePath, 60, { download: `${toFileName(r.title)}.pdf` })
+    if (!error) {
+      window.location.assign(data.signedUrl)
+      return
+    }
+  }
   const text = [
     `# ${r.title}`,
     '',

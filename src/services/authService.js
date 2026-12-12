@@ -1,28 +1,17 @@
 /**
- * LOCAL DEMO AUTHENTICATION — NOT SECURE, NOT FOR PRODUCTION.
+ * Authentication and the student's own profile — Supabase Auth + table `profiles`.
  *
- * Accounts live in this browser's localStorage. There is no server, no real e-mail, and
- * anyone with access to the browser can read or change this data. Passwords are stored as
- * salted SHA-256 only so they are not kept in plain text; client-side hashing is NOT a
- * security measure. Until e-mail sending exists, verification codes are printed to the
- * browser console in dev mode only (never shown in the UI).
- *
- * Every function is async and mirrors an endpoint a real backend would provide
- * (POST /auth/login, /auth/register/start, /auth/verify, /auth/password/reset, …),
- * so the UI can switch to an API client without changes.
+ * Registration and password reset use a 6-digit code from the e-mail
+ * (signInWithOtp → verifyOtp). The code is sent by Supabase: the e-mail templates must
+ * contain {{ .Token }} (see supabase/README.md).
  */
+import { supabase, setRememberMe } from '@/lib/supabase'
 import { toVocative } from '@/utils/names'
-import { delay } from './api'
-import { local, session } from './storage'
+import { resetRemoteStores } from './createStore'
 
-const USERS_KEY = 'lp-demo-users'
-const SESSION_KEY = 'lp-session'
-const PENDING_KEY = 'lp-pending-verification'
 const CODE_TTL_MS = 10 * 60_000
-const MAX_CODE_ATTEMPTS = 5
 
 export const LPNU_EMAIL_RE = /^[a-z0-9._%+-]+@lpnu\.ua$/i
-export const DEMO_ACCOUNT = { email: 'dmytro.andrushkov@lpnu.ua', password: 'demo12345' }
 
 export class AuthError extends Error {
   constructor(code, message) {
@@ -50,241 +39,253 @@ export function validateUniversityEmail(email) {
   return null
 }
 
-// ---------- internals ----------
+// ---------- current user ----------
 
-const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-const randomHex = (bytes = 16) => toHex(crypto.getRandomValues(new Uint8Array(bytes)))
+let currentUserId = null
 
-async function hashPassword(password, salt) {
-  const data = new TextEncoder().encode(`${salt}:${password}`)
-  return toHex(await crypto.subtle.digest('SHA-256', data))
+/** Id of the signed-in student (null when signed out). */
+export const getUserId = () => currentUserId
+
+export function requireUserId() {
+  if (!currentUserId) throw new AuthError('no-session', 'Потрібно увійти.')
+  return currentUserId
 }
 
-const getUsers = () => local.get(USERS_KEY, [])
-const saveUsers = (users) => local.set(USERS_KEY, users)
-const findUser = (email) => getUsers().find((u) => u.email === normalizeEmail(email))
+export const PROFILE_COLUMNS =
+  'id, email, first_name, last_name, institute, department, year, specialty, group_code, bio, skills, interests, telegram, avatar_tone, avatar_url, role, created_at'
 
-const DEFAULT_PROFILE = {
-  institute: 'ikni',
-  department: '',
-  year: 1,
-  specialty: '',
-  group: '',
-  bio: '',
-  skills: [],
-  interests: [],
-  telegram: '',
-  avatarUrl: null,
-}
-
-const TONES = ['violet', 'primary', 'green', 'orange', 'pink', 'cyan']
-
-/** Public shape exposed to the app (never includes password data). */
-export function toPublicUser(u) {
-  if (!u) return null
+/** Database row → the shape the pages use. */
+export function toProfile(p) {
+  if (!p) return null
+  // Акаунт, створений вручну в Supabase, може не мати імені — показуємо початок пошти.
+  const firstName = p.first_name || p.email.split('@')[0]
+  const lastName = p.last_name ?? ''
   return {
-    id: u.id,
-    email: u.email,
-    createdAt: u.createdAt,
-    ...u.profile,
-    fullName: `${u.profile.firstName} ${u.profile.lastName}`,
-    firstNameVocative: toVocative(u.profile.firstName),
+    id: p.id,
+    email: p.email,
+    createdAt: p.created_at,
+    firstName,
+    lastName,
+    institute: p.institute,
+    department: p.department,
+    year: p.year,
+    specialty: p.specialty,
+    group: p.group_code,
+    bio: p.bio,
+    skills: p.skills ?? [],
+    interests: p.interests ?? [],
+    telegram: p.telegram,
+    avatarTone: p.avatar_tone,
+    avatarUrl: p.avatar_url,
+    role: p.role,
+    fullName: `${firstName} ${lastName}`.trim(),
+    firstNameVocative: toVocative(firstName),
   }
 }
 
-/** Seeds the demo account on first use so "Демо-вхід" always works. */
-async function ensureDemoAccount() {
-  if (findUser(DEMO_ACCOUNT.email)) return
-  const salt = randomHex()
-  saveUsers([
-    ...getUsers(),
-    {
-      id: 'u-1',
-      email: DEMO_ACCOUNT.email,
-      salt,
-      passwordHash: await hashPassword(DEMO_ACCOUNT.password, salt),
-      createdAt: new Date().toISOString(),
-      profile: {
-        ...DEFAULT_PROFILE,
-        firstName: 'Дмитро',
-        lastName: 'Андрушков',
-        institute: 'ikni',
-        department: 'sapr',
-        year: 1,
-        specialty: 'Системна інженерія',
-        group: 'СІ-11',
-        bio: 'Першокурсник, цікавлюся IoT і веброзробкою. Шукаю команду на хакатон.',
-        skills: ['JavaScript', 'React', 'Arduino'],
-        interests: ['Хакатони', 'Футбол', 'Настільні ігри'],
-        telegram: '@dmytro_a',
-        avatarTone: 'violet',
-      },
-    },
-  ])
+async function loadProfile(userId) {
+  const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).single()
+  if (error) throw new AuthError('profile', 'Не вдалося завантажити профіль. Оновіть сторінку.')
+  currentUserId = data.id
+  return toProfile(data)
+}
+
+// Supabase Auth errors → Ukrainian messages.
+function authError(error, fallback = 'Не вдалося виконати дію. Спробуйте ще раз.') {
+  const code = error?.code ?? ''
+  const msg = (error?.message ?? '').toLowerCase()
+  if (code === 'invalid_credentials' || msg.includes('invalid login')) return new AuthError('invalid-credentials', 'Невірна пошта або пароль.')
+  if (code === 'otp_expired' || msg.includes('expired') || msg.includes('invalid')) return new AuthError('wrong-code', 'Невірний код або термін його дії минув. Надішліть новий.')
+  if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || error?.status === 429 || msg.includes('rate limit') || msg.includes('security purposes')) {
+    return new AuthError('too-many', 'Забагато спроб. Зачекайте хвилину й спробуйте знову.')
+  }
+  if (msg.includes('database error saving new user')) return new AuthError('invalid-email', 'Реєстрація можлива лише з університетською поштою @lpnu.ua.')
+  if (code === 'same_password') return new AuthError('same-password', 'Новий пароль має відрізнятися від старого.')
+  if (code === 'weak_password') return new AuthError('weak-password', 'Пароль занадто простий.')
+  if (msg.includes('email not confirmed')) return new AuthError('not-confirmed', 'Пошту не підтверджено. Зареєструйтеся ще раз, щоб отримати код.')
+  if (msg.includes('fetch')) return new AuthError('offline', 'Немає зв’язку з сервером. Перевірте інтернет.')
+  return new AuthError('unknown', fallback)
 }
 
 // ---------- session ----------
 
-/** Current session (sync, for app start). "Remember me" → localStorage, otherwise sessionStorage. */
-export function getSessionUser() {
-  const s = local.get(SESSION_KEY, null) ?? session.get(SESSION_KEY, null)
-  if (!s) return null
-  const user = getUsers().find((u) => u.id === s.userId)
-  return toPublicUser(user)
-}
-
-function startSession(userId, remember) {
-  const value = { userId, startedAt: new Date().toISOString() }
-  local.set(SESSION_KEY, remember ? value : undefined)
-  session.set(SESSION_KEY, remember ? undefined : value)
+/**
+ * Current session on app start. A registration that stopped between the code and the
+ * password (pending_registration) does not count as signed in.
+ */
+export async function getSessionUser() {
+  const { data } = await supabase.auth.getSession()
+  const session = data.session
+  if (!session) return null
+  if (session.user.user_metadata?.pending_registration === true) {
+    await supabase.auth.signOut()
+    return null
+  }
+  try {
+    return await loadProfile(session.user.id)
+  } catch {
+    return null
+  }
 }
 
 export async function logout() {
-  await delay(150)
-  local.set(SESSION_KEY, undefined)
-  session.set(SESSION_KEY, undefined)
+  await supabase.auth.signOut()
+  currentUserId = null
+  resetRemoteStores()
 }
 
-/** Fires `callback` when the session changes in another tab (logout / login elsewhere). */
+/** Fires `callback(null)` when the session ends (expired, or signed out in another tab). */
 export function onSessionChange(callback) {
-  const handler = (e) => {
-    if (e.key === SESSION_KEY || e.key === USERS_KEY) callback(getSessionUser())
-  }
-  window.addEventListener('storage', handler)
-  return () => window.removeEventListener('storage', handler)
+  const { data } = supabase.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') {
+      currentUserId = null
+      callback(null)
+    }
+  })
+  return () => data.subscription.unsubscribe()
 }
 
 // ---------- login ----------
 
 export async function login({ email, password, remember = true }) {
-  await ensureDemoAccount()
-  await delay(500)
-  const user = findUser(email)
-  // Same message for unknown e-mail and wrong password (don't reveal which accounts exist).
-  if (!user || (await hashPassword(password, user.salt)) !== user.passwordHash) {
-    throw new AuthError('invalid-credentials', 'Невірна пошта або пароль.')
-  }
-  startSession(user.id, remember)
-  return toPublicUser(user)
+  setRememberMe(remember)
+  const { data, error } = await supabase.auth.signInWithPassword({ email: normalizeEmail(email), password })
+  if (error) throw authError(error)
+  return loadProfile(data.user.id)
 }
 
-export const loginDemo = () => login({ ...DEMO_ACCOUNT, remember: true })
+// ---------- e-mail code (registration / password reset) ----------
 
-// ---------- e-mail verification (registration / password reset) ----------
-
-/** Creates a 6-digit code. The backend will e-mail it; until then it is logged in dev mode. */
 export async function requestCode({ email, purpose }) {
-  await ensureDemoAccount()
-  await delay(600)
   const e = normalizeEmail(email)
   const emailError = validateUniversityEmail(e)
   if (emailError) throw new AuthError('invalid-email', emailError)
+  setRememberMe(true)
 
-  const exists = Boolean(findUser(e))
-  if (purpose === 'register' && exists) throw new AuthError('email-taken', 'Акаунт з цією поштою вже існує. Увійдіть або відновіть пароль.')
-  // Same answer whether or not the account exists (don't reveal registered e-mails).
-  if (purpose === 'reset' && !exists) return { expiresAt: Date.now() + CODE_TTL_MS }
-
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0')
-  session.set(PENDING_KEY, { email: e, purpose, code, expiresAt: Date.now() + CODE_TTL_MS, attempts: 0, verified: false })
-  if (import.meta.env.DEV) console.info(`[dev] Код підтвердження для ${e}: ${code}`)
+  const { error } = await supabase.auth.signInWithOtp({
+    email: e,
+    options:
+      purpose === 'register'
+        ? { shouldCreateUser: true, data: { pending_registration: true } }
+        : { shouldCreateUser: false },
+  })
+  // Відновлення: однакова відповідь, чи існує акаунт, — щоб не розкривати зареєстровані пошти.
+  const noAccount = error && (error.code === 'otp_disabled' || /signups not allowed/i.test(error.message))
+  if (error && !(purpose === 'reset' && noAccount)) throw authError(error, 'Не вдалося надіслати код. Спробуйте пізніше.')
   return { expiresAt: Date.now() + CODE_TTL_MS }
 }
 
 export async function verifyCode({ email, purpose, code }) {
-  await delay(400)
-  const pending = session.get(PENDING_KEY, null)
-  if (!pending || pending.email !== normalizeEmail(email) || pending.purpose !== purpose) {
-    throw new AuthError('no-pending', 'Код не запитано або він застарів. Надішліть новий.')
+  const { data, error } = await supabase.auth.verifyOtp({ email: normalizeEmail(email), token: code, type: 'email' })
+  if (error) throw authError(error)
+  if (purpose === 'register' && data.user?.user_metadata?.pending_registration !== true) {
+    // Пошта вже має завершений акаунт.
+    await supabase.auth.signOut()
+    throw new AuthError('email-taken', 'Акаунт з цією поштою вже існує. Увійдіть або відновіть пароль.')
   }
-  if (Date.now() > pending.expiresAt) throw new AuthError('expired', 'Термін дії коду минув. Надішліть новий.')
-  if (pending.attempts >= MAX_CODE_ATTEMPTS) throw new AuthError('too-many', 'Забагато спроб. Надішліть новий код.')
-  if (pending.code !== code) {
-    session.set(PENDING_KEY, { ...pending, attempts: pending.attempts + 1 })
-    throw new AuthError('wrong-code', `Невірний код. Залишилось спроб: ${MAX_CODE_ATTEMPTS - pending.attempts - 1}.`)
-  }
-  session.set(PENDING_KEY, { ...pending, verified: true })
   return true
 }
 
-function consumeVerified(email, purpose) {
-  const pending = session.get(PENDING_KEY, null)
-  if (!pending?.verified || pending.email !== normalizeEmail(email) || pending.purpose !== purpose) {
-    throw new AuthError('not-verified', 'Спочатку підтвердіть пошту кодом.')
-  }
-  session.set(PENDING_KEY, undefined)
+async function sessionUserId() {
+  const { data } = await supabase.auth.getSession()
+  const id = data.session?.user.id
+  if (!id) throw new AuthError('not-verified', 'Спочатку підтвердіть пошту кодом.')
+  return id
 }
 
-export async function completeRegistration({ email, firstName, lastName, password }) {
-  await delay(500)
+const TONES = ['violet', 'primary', 'green', 'orange', 'pink', 'cyan']
+
+export async function completeRegistration({ firstName, lastName, password }) {
   if (!isPasswordValid(password)) throw new AuthError('weak-password', 'Пароль не відповідає вимогам.')
-  consumeVerified(email, 'register')
-  const salt = randomHex()
-  const user = {
-    id: `u-${randomHex(6)}`,
-    email: normalizeEmail(email),
-    salt,
-    passwordHash: await hashPassword(password, salt),
-    createdAt: new Date().toISOString(),
-    profile: {
-      ...DEFAULT_PROFILE,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      avatarTone: TONES[Math.floor(Math.random() * TONES.length)],
-    },
-  }
-  saveUsers([...getUsers(), user])
-  startSession(user.id, true)
-  return toPublicUser(user)
+  const userId = await sessionUserId()
+  const names = { first_name: firstName.trim(), last_name: lastName.trim() }
+
+  const { error } = await supabase.auth.updateUser({ password, data: { ...names, pending_registration: false } })
+  if (error) throw authError(error)
+  const { error: profileError } = await supabase
+    .from('profiles')
+    .update({ ...names, avatar_tone: TONES[Math.floor(Math.random() * TONES.length)] })
+    .eq('id', userId)
+  if (profileError) throw new AuthError('profile', 'Акаунт створено, але не вдалося зберегти ім’я. Змініть його в профілі.')
+  return loadProfile(userId)
 }
 
-export async function resetPassword({ email, password }) {
-  await delay(500)
+export async function resetPassword({ password }) {
   if (!isPasswordValid(password)) throw new AuthError('weak-password', 'Пароль не відповідає вимогам.')
-  consumeVerified(email, 'reset')
-  const salt = randomHex()
-  const passwordHash = await hashPassword(password, salt)
-  saveUsers(getUsers().map((u) => (u.email === normalizeEmail(email) ? { ...u, salt, passwordHash } : u)))
+  await sessionUserId()
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw authError(error)
+  // Далі студент входить з новим паролем.
+  await supabase.auth.signOut()
+  currentUserId = null
 }
 
 // ---------- profile ----------
 
-const PROFILE_FIELDS = ['firstName', 'lastName', 'institute', 'department', 'year', 'specialty', 'group', 'bio', 'skills', 'interests', 'telegram', 'avatarTone', 'avatarUrl']
+const PROFILE_FIELDS = {
+  firstName: 'first_name',
+  lastName: 'last_name',
+  institute: 'institute',
+  department: 'department',
+  year: 'year',
+  specialty: 'specialty',
+  group: 'group_code',
+  bio: 'bio',
+  skills: 'skills',
+  interests: 'interests',
+  telegram: 'telegram',
+  avatarTone: 'avatar_tone',
+  avatarUrl: 'avatar_url',
+}
+
+const AVATARS = 'avatars'
+
+/** Uploads a cropped photo (data: URL) to avatars/<userId>/ and removes the old ones. */
+async function uploadAvatar(userId, dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob()
+  const name = `avatar-${Date.now()}.jpg`
+  const { error } = await supabase.storage.from(AVATARS).upload(`${userId}/${name}`, blob, { contentType: blob.type || 'image/jpeg' })
+  if (error) throw new AuthError('upload-failed', 'Не вдалося завантажити фото. Спробуйте інше зображення (до 2 МБ).')
+  await removeAvatars(userId, name)
+  return supabase.storage.from(AVATARS).getPublicUrl(`${userId}/${name}`).data.publicUrl
+}
+
+async function removeAvatars(userId, keep) {
+  const { data } = await supabase.storage.from(AVATARS).list(userId)
+  const old = (data ?? []).filter((f) => f.name !== keep).map((f) => `${userId}/${f.name}`)
+  if (old.length) await supabase.storage.from(AVATARS).remove(old)
+}
 
 export async function updateProfile(userId, patch) {
-  await delay(400)
-  const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => PROFILE_FIELDS.includes(k)))
-  let updated = null
-  const saved = saveUsers(
-    getUsers().map((u) => {
-      if (u.id !== userId) return u
-      updated = { ...u, profile: { ...u.profile, ...clean } }
-      return updated
-    }),
-  )
-  if (!updated) throw new AuthError('not-found', 'Користувача не знайдено.')
-  if (!saved) throw new AuthError('save-failed', 'Не вдалося зберегти зміни. Спробуйте менше фото або оновіть сторінку.')
-  return toPublicUser(updated)
+  const row = {}
+  for (const [key, value] of Object.entries(patch)) {
+    if (PROFILE_FIELDS[key]) row[PROFILE_FIELDS[key]] = value
+  }
+  if (typeof row.avatar_url === 'string' && row.avatar_url.startsWith('data:')) {
+    row.avatar_url = await uploadAvatar(userId, row.avatar_url)
+  } else if (row.avatar_url === null) {
+    await removeAvatars(userId)
+  }
+
+  const { data, error } = await supabase.from('profiles').update(row).eq('id', userId).select(PROFILE_COLUMNS).single()
+  if (error) {
+    throw new AuthError(
+      'save-failed',
+      error.code === '23514' ? 'Перевірте поля профілю: деякі значення задовгі або у неправильному форматі.' : 'Не вдалося зберегти зміни. Спробуйте ще раз.',
+    )
+  }
+  return toProfile(data)
 }
 
 // ---------- account settings ----------
 
 export async function changePassword(userId, { currentPassword, newPassword }) {
-  await delay(500)
-  const user = getUsers().find((u) => u.id === userId)
-  if (!user || (await hashPassword(currentPassword, user.salt)) !== user.passwordHash) {
-    throw new AuthError('wrong-password', 'Поточний пароль невірний.')
-  }
   if (!isPasswordValid(newPassword)) throw new AuthError('weak-password', 'Новий пароль не відповідає вимогам.')
-  const salt = randomHex()
-  const passwordHash = await hashPassword(newPassword, salt)
-  saveUsers(getUsers().map((u) => (u.id === userId ? { ...u, salt, passwordHash } : u)))
-}
-
-/** Removes this account's locally stored activity and messages (not the account itself). */
-export function clearAccountData(userId) {
-  const prefix = `lp:${userId}:`
-  Object.keys(localStorage)
-    .filter((k) => k.startsWith(prefix))
-    .forEach((k) => localStorage.removeItem(k))
+  const { data } = await supabase.auth.getSession()
+  const email = data.session?.user.email
+  // Supabase не перевіряє старий пароль сам — перевіряємо входом.
+  const { error: checkError } = await supabase.auth.signInWithPassword({ email, password: currentPassword })
+  if (checkError) throw new AuthError('wrong-password', 'Поточний пароль невірний.')
+  const { error } = await supabase.auth.updateUser({ password: newPassword })
+  if (error) throw authError(error)
 }

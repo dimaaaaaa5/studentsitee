@@ -42,7 +42,7 @@ export default function StudentProfilePage() {
         profile={student}
         online={student.online}
         actions={
-          <Button leftIcon={MessageSquare} onClick={() => navigate(`/messages/${openDirectConversation(store, student.id)}`)}>
+          <Button leftIcon={MessageSquare} onClick={async () => navigate(`/messages/${await openDirectConversation(store, student.id)}`)}>
             Написати повідомлення
           </Button>
         }

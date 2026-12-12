@@ -1,14 +1,24 @@
 # Services layer
 
-UI components never touch storage directly — they call these modules (usually through a
-context or hook). Every function that would be a network call is `async`, so replacing the
-local demo with a real API means rewriting these files, not the pages.
+UI components never call Supabase directly — they call these modules (usually through a
+context or hook). The client lives in `src/lib/supabase.js`; keys come from `.env.local`.
 
-| Module | Demo implementation | Future backend |
-| --- | --- | --- |
-| `authService` | Accounts in `localStorage` (salted SHA-256, **not secure**), codes shown on screen | Auth API with real e-mail, server sessions / HTTP-only cookies |
-| `messagesService` | Per-account store (starts empty) | REST + WebSocket |
-| `contentService`, `announcementsService`, `communitiesService`, `projectsService`, `eventsService`, `resourcesService` | Mock data + `localStorage` for user-created items | REST endpoints |
+| Module | Tables |
+| --- | --- |
+| `authService` | Supabase Auth, `profiles`, bucket `avatars` |
+| `activityService` | `community_members`, `event_attendees`, `project_members`, `post_likes`, `announcement_views`, `saved_resources`, `book_reservations` |
+| `announcementsService` | `announcements` |
+| `communitiesService` | `communities`, `community_posts` |
+| `eventsService` | `events` |
+| `projectsService` | `projects`, `project_members` |
+| `resourcesService` | `resources`, bucket `resources` |
+| `messagesService` | `conversations`, `conversation_members`, `messages` (+ Realtime) |
+| `notificationsService` | `notifications` (+ Realtime) |
+| `studentsService` | `profiles` |
+| `feedbackService` | `feedback` |
 
-`createStore.js` (`createPersistentStore`) is the only place that persists user-created data;
-`storage.js` wraps Web Storage for the auth/session keys.
+`createRemoteStore` (createStore.js) keeps lists that several pages share (events, projects,
+posts, conversations) in memory, so changes show at once; it is cleared on logout.
+
+Counts (members, attendees, likes, views) are returned **without** the current student: the
+pages add them themselves when they joined / liked, so the number updates instantly.

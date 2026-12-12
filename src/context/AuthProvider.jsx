@@ -4,22 +4,29 @@ import { AuthContext } from './contexts'
 
 /**
  * Single source of truth for authentication. Pages call these actions instead of the
- * service directly, so swapping the local demo for a real API touches only authService.
+ * service directly.
  */
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(authService.getSessionUser)
+  const [user, setUser] = useState(null)
+  const [ready, setReady] = useState(false)
 
-  // Keep tabs in sync (logout in one tab logs out the others).
-  useEffect(() => authService.onSessionChange(setUser), [])
+  // Сесія зберігається в браузері, але профіль треба завантажити з бази.
+  useEffect(() => {
+    let active = true
+    authService.getSessionUser().then((u) => {
+      if (!active) return
+      setUser(u)
+      setReady(true)
+    })
+    const unsubscribe = authService.onSessionChange(setUser)
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
 
   const login = useCallback(async (credentials) => {
     const u = await authService.login(credentials)
-    setUser(u)
-    return u
-  }, [])
-
-  const loginDemo = useCallback(async () => {
-    const u = await authService.loginDemo()
     setUser(u)
     return u
   }, [])
@@ -50,7 +57,6 @@ export function AuthProvider({ children }) {
       user,
       isAuthenticated: Boolean(user),
       login,
-      loginDemo,
       logout,
       updateProfile,
       completeRegistration,
@@ -58,10 +64,11 @@ export function AuthProvider({ children }) {
       verifyCode: authService.verifyCode,
       resetPassword: authService.resetPassword,
       changePassword: (data) => authService.changePassword(userId, data),
-      clearAccountData: () => authService.clearAccountData(userId),
     }),
-    [user, userId, login, loginDemo, logout, updateProfile, completeRegistration],
+    [user, userId, login, logout, updateProfile, completeRegistration],
   )
 
+  // Поки не відомо, чи студент увійшов, нічого не показуємо (це частки секунди).
+  if (!ready) return null
   return <AuthContext value={value}>{children}</AuthContext>
 }

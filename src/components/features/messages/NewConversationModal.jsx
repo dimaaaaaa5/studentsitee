@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { Avatar, Modal } from '@/components/ui'
 import { SearchField } from '@/components/widgets/SearchField'
 import { formatStudyYear, getInstitute } from '@/constants/university'
+import { useAsync } from '@/hooks/useAsync'
 import { searchStudents } from '@/services/studentsService'
 
 /** Pick a student to start (or open) a direct conversation. */
 export function NewConversationModal({ open, onClose, onSelect }) {
   const [q, setQ] = useState('')
-  const results = searchStudents(q)
+  const query = useDeferredValue(q)
+  const { data, loading } = useAsync(() => (open ? searchStudents(query) : Promise.resolve([])), `${open}:${query}`)
+  const results = data ?? []
 
   return (
     <Modal open={open} onClose={onClose} title="Нове повідомлення" description="Оберіть студента, якому хочете написати.">
@@ -33,7 +36,7 @@ export function NewConversationModal({ open, onClose, onSelect }) {
             </button>
           </li>
         ))}
-        {results.length === 0 && <li className="py-6 text-center text-sm text-muted">Нікого не знайдено</li>}
+        {!loading && results.length === 0 && <li className="py-6 text-center text-sm text-muted">Нікого не знайдено</li>}
       </ul>
     </Modal>
   )

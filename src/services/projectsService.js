@@ -1,11 +1,7 @@
-import { PROJECTS } from '@/data/projects'
-import { delay, respond } from './api'
-import { createPersistentStore } from './createStore'
-
-/** Projects created by the student (persisted locally), shown before the seed data. */
-export const projectsStore = createPersistentStore('lp-user-projects', [])
-
-const allProjects = () => [...projectsStore.getSnapshot(), ...PROJECTS]
+import { supabase } from '@/lib/supabase'
+import { fullNameOf, run } from './api'
+import { getUserId } from './authService'
+import { createRemoteStore } from './createStore'
 
 export const PROJECT_SORTS = [
   { value: 'updated', label: 'Нещодавно оновлені' },
@@ -13,49 +9,104 @@ export const PROJECT_SORTS = [
   { value: 'team', label: 'Розмір команди' },
 ]
 
-export const getProjects = () => respond(allProjects())
+const SELECT = '*, project_members(user_id, role, joined_at, profile:profiles(first_name, last_name))'
+
+/**
+ * members[0] — автор. Поточного студента (якщо він учасник, а не автор) у списку немає:
+ * сторінки додають його самі, коли він приєднався.
+ */
+function fromRow(p, me) {
+  const members = [...(p.project_members ?? [])]
+    .filter((m) => m.user_id === p.owner_id || m.user_id !== me)
+    .sort((a, b) => Number(b.user_id === p.owner_id) - Number(a.user_id === p.owner_id) || new Date(a.joined_at) - new Date(b.joined_at))
+    .map((m) => ({ userId: m.user_id, name: fullNameOf(m.profile), role: m.role }))
+  return {
+    id: p.id,
+    title: p.title,
+    description: p.description,
+    details: p.details ?? [],
+    status: p.status,
+    tone: p.tone,
+    skills: p.skills ?? [],
+    lookingFor: p.looking_for ?? [],
+    members,
+    maxMembers: p.max_members,
+    createdAt: p.created_at,
+    updatedAt: p.updated_at,
+    ownerId: p.owner_id,
+  }
+}
+
+async function loadProjects() {
+  const rows = await run(supabase.from('projects').select(SELECT).order('updated_at', { ascending: false }))
+  return rows.map((p) => fromRow(p, getUserId()))
+}
+
+/** All projects from the database (loaded once, updated in place). */
+export const projectsStore = createRemoteStore(loadProjects)
+
+/** Reloads the list (the pages show it from projectsStore). */
+export const getProjects = () => projectsStore.refresh()
 
 export async function getProject(id) {
-  const item = allProjects().find((p) => p.id === id)
+  const list = await projectsStore.ensure()
+  const item = list.find((p) => p.id === id)
   if (!item) throw new Error('not-found')
-  return respond(item, 250)
+  return item
 }
+
+export const getRecentProjects = async (limit = 3) => (await projectsStore.ensure()).slice(0, limit)
 
 /** Every skill used across projects, alphabetically — for the skill filter. */
 export const getAllSkills = (list) => [...new Set(list.flatMap((p) => p.skills))].sort((a, b) => a.localeCompare(b, 'uk'))
 
-export async function createProject(input, user) {
-  await delay(500)
-  const now = new Date().toISOString()
-  const project = {
-    id: `up-${crypto.randomUUID().slice(0, 8)}`,
-    title: input.title.trim(),
-    description: input.description.trim(),
-    details: input.details
-      .split(/\n{2,}/)
-      .map((p) => p.trim())
-      .filter(Boolean),
-    status: input.status,
-    tone: input.tone,
-    skills: input.skills,
-    lookingFor: input.lookingFor,
-    members: [{ userId: user.id, name: user.fullName, role: 'Автор проєкту' }],
-    maxMembers: Number(input.maxMembers),
-    createdAt: now,
-    updatedAt: now,
-    ownerId: user.id,
-  }
-  projectsStore.set((list) => [project, ...list])
-  return project
+export async function createProject(input) {
+  const row = await run(
+    supabase
+      .from('projects')
+      .insert({
+        title: input.title.trim(),
+        description: input.description.trim(),
+        details: input.details
+          .split(/\n{2,}/)
+          .map((p) => p.trim())
+          .filter(Boolean),
+        status: input.status,
+        tone: input.tone,
+        skills: input.skills,
+        looking_for: input.lookingFor,
+        max_members: Number(input.maxMembers),
+      })
+      .select('id')
+      .single(),
+  )
+  // Автора в команду додає база (тригер), тому перечитуємо список.
+  await projectsStore.refresh()
+  return getProject(row.id)
 }
 
-/** Only the owner's projects can be edited (the UI checks ownerId; a backend would enforce it). */
-export function updateMyProject(id, patch) {
+const COLUMNS = { title: 'title', description: 'description', details: 'details', status: 'status', tone: 'tone', skills: 'skills', lookingFor: 'looking_for', maxMembers: 'max_members' }
+
+/** Only the owner can edit (the database checks it too). */
+export async function updateMyProject(id, patch) {
   projectsStore.set((list) => list.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: new Date().toISOString() } : p)))
+  const row = Object.fromEntries(Object.entries(patch).filter(([k]) => COLUMNS[k]).map(([k, v]) => [COLUMNS[k], v]))
+  try {
+    await run(supabase.from('projects').update(row).eq('id', id))
+  } catch (err) {
+    projectsStore.refresh().catch(() => {})
+    throw err
+  }
 }
 
-export function deleteMyProject(id) {
+export async function deleteMyProject(id) {
   projectsStore.set((list) => list.filter((p) => p.id !== id))
+  try {
+    await run(supabase.from('projects').delete().eq('id', id))
+  } catch (err) {
+    projectsStore.refresh().catch(() => {})
+    throw err
+  }
 }
 
 export function filterProjects(list, { q = '', status = 'all', skill = 'all', sort = 'updated', onlyMine = false, memberIds = [], userId }) {

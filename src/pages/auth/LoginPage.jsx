@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Mail, UserRound } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthCard } from '@/components/features/auth/AuthCard'
 import { Button, Checkbox, Input, PasswordInput } from '@/components/ui'
@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { validateUniversityEmail } from '@/services/authService'
 
 export default function LoginPage() {
-  const { login, loginDemo } = useAuth()
+  const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [values, setValues] = useState({ email: location.state?.email ?? '', password: '', remember: true })
@@ -39,12 +39,6 @@ export default function LoginPage() {
       setFormError(err.message)
       setLoading(false)
     }
-  }
-
-  const handleDemo = async () => {
-    setLoading(true)
-    await loginDemo()
-    navigate(redirectTo, { replace: true })
   }
 
   return (
@@ -93,12 +87,6 @@ export default function LoginPage() {
         <Button type="submit" size="lg" fullWidth loading={loading}>
           Увійти
         </Button>
-        {/* Тестовий вхід — лише під час розробки (npm run dev), у зібраному сайті його немає. */}
-        {import.meta.env.DEV && (
-          <Button variant="ghost" fullWidth leftIcon={UserRound} onClick={handleDemo} disabled={loading} className="text-white/70 hover:bg-white/5 hover:text-white">
-            Увійти як тестовий студент
-          </Button>
-        )}
       </form>
 
       <p className="mt-6 text-center text-white/70">

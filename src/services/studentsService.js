@@ -1,26 +1,33 @@
-import { STUDENTS } from '@/data/students'
-import { respond } from './api'
+import { supabase } from '@/lib/supabase'
+import { run, searchPattern } from './api'
+import { getUserId, PROFILE_COLUMNS, toProfile } from './authService'
 
-// Mock student directory. A backend would expose GET /students/:id and /students?q=.
+// Профілі, які вже завантажено (для заголовків чатів і авторів повідомлень).
+const cache = new Map()
+
+/** Remember profiles loaded elsewhere (e.g. with conversations). */
+export function rememberStudents(rows) {
+  for (const row of rows) if (row) cache.set(row.id, { ...toProfile(row), online: false })
+}
+
 export async function getStudent(id) {
-  const s = STUDENTS.find((x) => x.id === id)
-  if (!s) throw new Error('not-found')
-  return respond({ ...s, fullName: `${s.firstName} ${s.lastName}` }, 250)
+  const rows = await run(supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', id)).catch(() => [])
+  if (!rows[0]) throw new Error('not-found')
+  rememberStudents(rows)
+  return cache.get(id)
 }
 
-/**
- * Synchronous lookup for chat headers and message authors.
- * With the backend this becomes a cache filled by getStudent / searchStudents.
- */
-export function findStudent(id) {
-  const s = STUDENTS.find((x) => x.id === id)
-  return s ? { ...s, fullName: `${s.firstName} ${s.lastName}` } : undefined
-}
+/** Synchronous lookup from the profiles already loaded. */
+export const findStudent = (id) => cache.get(id)
 
-export function searchStudents(q) {
-  const query = q.trim().toLowerCase()
-  return STUDENTS.filter((s) => !query || `${s.firstName} ${s.lastName} ${s.specialty}`.toLowerCase().includes(query)).map((s) => ({
-    ...s,
-    fullName: `${s.firstName} ${s.lastName}`,
-  }))
+/** Students by name or specialty (without the current student). */
+export async function searchStudents(q) {
+  let query = supabase.from('profiles').select(PROFILE_COLUMNS).neq('id', getUserId()).order('last_name').limit(20)
+  if (q.trim()) {
+    const p = searchPattern(q)
+    query = query.or(`first_name.ilike.${p},last_name.ilike.${p},specialty.ilike.${p}`)
+  }
+  const rows = await run(query)
+  rememberStudents(rows)
+  return rows.map((r) => cache.get(r.id))
 }

@@ -1,5 +1,5 @@
-import { ANNOUNCEMENTS } from '@/data/announcements'
-import { respond } from './api'
+import { supabase } from '@/lib/supabase'
+import { run } from './api'
 
 export const ANNOUNCEMENT_SORTS = [
   { value: 'new', label: 'Нові' },
@@ -21,22 +21,48 @@ export const AUTHOR_TYPES = [
   { value: 'student', label: 'Студенти' },
 ]
 
-export const getAnnouncements = () => respond(ANNOUNCEMENTS)
+// Лічильник переглядів у базі вже містить перегляд поточного студента. Сторінки додають
+// його самі (views + 1, якщо переглянуто), тому тут повертаємо перегляди без нього.
+async function myViewedIds() {
+  const rows = await run(supabase.from('announcement_views').select('announcement_id'))
+  return new Set(rows.map((r) => r.announcement_id))
+}
+
+const fromRow = (a, viewed) => ({
+  id: a.id,
+  category: a.category,
+  title: a.title,
+  excerpt: a.excerpt,
+  body: a.body ?? [],
+  author: { name: a.author_name, role: a.author_role, type: a.author_type },
+  location: a.location ?? undefined,
+  contact: a.contact ?? undefined,
+  deadline: a.deadline ?? undefined,
+  pinned: a.pinned,
+  views: Math.max(0, a.views - (viewed.has(a.id) ? 1 : 0)),
+  publishedAt: a.published_at,
+})
+
+async function list(query) {
+  const [rows, viewed] = await Promise.all([run(query), myViewedIds()])
+  return rows.map((a) => fromRow(a, viewed))
+}
+
+const table = () => supabase.from('announcements').select('*')
+
+export const getAnnouncements = () => list(table().order('published_at', { ascending: false }))
+
+export const getLatestAnnouncements = (limit = 3) => list(table().order('published_at', { ascending: false }).limit(limit))
 
 export async function getAnnouncement(id) {
-  const item = ANNOUNCEMENTS.find((a) => a.id === id)
+  const [item] = await list(table().eq('id', id)).catch(() => [])
   if (!item) throw new Error('not-found')
-  return respond(item, 250)
+  return item
 }
 
 /** Same-category announcements, newest first. */
 export const getRelatedAnnouncements = (item, limit = 3) =>
-  respond(
-    ANNOUNCEMENTS.filter((a) => a.category === item.category && a.id !== item.id)
-      .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
-      .slice(0, limit),
-    200,
-  )
+  list(table().eq('category', item.category).neq('id', item.id).order('published_at', { ascending: false }).limit(limit))
 
 /**
  * Pure client-side filtering + sorting.

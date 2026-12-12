@@ -1,57 +1,86 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
-import { usePersistentState } from '@/hooks/usePersistentState'
+import { getMyActivity, registerView, setActivity } from '@/services/activityService'
 import { ActivityContext } from './contexts'
 
 /**
  * The current student's participation: joined communities and projects, events they're
- * going to, liked posts, viewed announcements. Persisted locally until a backend exists.
+ * going to, liked posts, viewed announcements, saved materials, reserved books.
+ * Loaded from the database; changes show at once and are saved in the background.
  */
-const EMPTY = []
+const EMPTY = { joined: [], going: [], projects: [], liked: [], viewed: [], saved: [], reserved: [] }
 
 export function ActivityProvider({ children }) {
   const { user } = useAuth()
-  // State is kept per account.
-  const uid = user?.id ?? 'guest'
-  const k = (name) => `lp:${uid}:${name}`
-  const [joined, setJoined] = usePersistentState(k('joined-communities'), EMPTY)
-  const [going, setGoing] = usePersistentState(k('going-events'), EMPTY)
-  const [projects, setProjects] = usePersistentState(k('joined-projects'), EMPTY)
-  const [liked, setLiked] = usePersistentState(k('liked-posts'), EMPTY)
-  const [viewed, setViewed] = usePersistentState(k('viewed-announcements'), EMPTY)
-  const [saved, setSaved] = usePersistentState(k('saved-resources'), EMPTY)
-  const [reserved, setReserved] = usePersistentState(k('reserved-books'), EMPTY)
+  const userId = user?.id
+  const [state, setState] = useState({ userId: null, sets: EMPTY })
+  // Дані іншого акаунта (після виходу) не показуємо.
+  const sets = state.userId === userId ? state.sets : EMPTY
 
-  // State setters are stable, so the actions are created once.
-  const actions = useMemo(() => {
-    const toggle = (setter) => (id) => setter((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-    return {
-      toggleCommunity: toggle(setJoined),
-      toggleEvent: toggle(setGoing),
-      toggleProject: toggle(setProjects),
-      toggleLike: toggle(setLiked),
-      toggleSavedResource: toggle(setSaved),
-      toggleReserved: toggle(setReserved),
-      markViewed: (id) => setViewed((ids) => (ids.includes(id) ? ids : [...ids, id])),
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    getMyActivity()
+      .then((loaded) => active && setState({ userId, sets: loaded }))
+      .catch((err) => console.error(err))
+    return () => {
+      active = false
     }
-  }, [setJoined, setGoing, setProjects, setLiked, setViewed, setSaved, setReserved])
+  }, [userId])
+
+  const change = useCallback(
+    (kind, id, on) =>
+      setState((s) => {
+        const cur = s.userId === userId ? s.sets : EMPTY
+        return { userId, sets: { ...cur, [kind]: on ? [...cur[kind], id] : cur[kind].filter((x) => x !== id) } }
+      }),
+    [userId],
+  )
+
+  const toggle = useCallback(
+    (kind) => (id) => {
+      const on = !sets[kind].includes(id)
+      change(kind, id, on)
+      // Не вдалося зберегти (наприклад, команда вже заповнена) — повертаємо як було.
+      setActivity(kind, id, on).catch((err) => {
+        console.error(err)
+        change(kind, id, !on)
+      })
+    },
+    [sets, change],
+  )
+
+  const markViewed = useCallback(
+    (id) => {
+      if (sets.viewed.includes(id)) return
+      change('viewed', id, true)
+      registerView(id).catch((err) => console.error(err))
+    },
+    [sets, change],
+  )
 
   const value = useMemo(
     () => ({
-      joinedCommunities: joined,
-      goingEvents: going,
-      joinedProjects: projects,
-      isJoined: (id) => joined.includes(id),
-      isGoing: (id) => going.includes(id),
-      isProjectMember: (id) => projects.includes(id),
-      isLiked: (id) => liked.includes(id),
-      isViewed: (id) => viewed.includes(id),
-      savedResources: saved,
-      isSaved: (id) => saved.includes(id),
-      isReserved: (id) => reserved.includes(id),
-      ...actions,
+      joinedCommunities: sets.joined,
+      goingEvents: sets.going,
+      joinedProjects: sets.projects,
+      isJoined: (id) => sets.joined.includes(id),
+      isGoing: (id) => sets.going.includes(id),
+      isProjectMember: (id) => sets.projects.includes(id),
+      isLiked: (id) => sets.liked.includes(id),
+      isViewed: (id) => sets.viewed.includes(id),
+      savedResources: sets.saved,
+      isSaved: (id) => sets.saved.includes(id),
+      isReserved: (id) => sets.reserved.includes(id),
+      toggleCommunity: toggle('joined'),
+      toggleEvent: toggle('going'),
+      toggleProject: toggle('projects'),
+      toggleLike: toggle('liked'),
+      toggleSavedResource: toggle('saved'),
+      toggleReserved: toggle('reserved'),
+      markViewed,
     }),
-    [joined, going, projects, liked, viewed, saved, reserved, actions],
+    [sets, toggle, markViewed],
   )
 
   return <ActivityContext value={value}>{children}</ActivityContext>

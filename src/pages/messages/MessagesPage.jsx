@@ -79,9 +79,9 @@ export default function MessagesPage() {
       <NewConversationModal
         open={newOpen}
         onClose={() => setNewOpen(false)}
-        onSelect={(studentId) => {
+        onSelect={async (studentId) => {
           setNewOpen(false)
-          navigate(`/messages/${openDirectConversation(store, studentId)}`)
+          navigate(`/messages/${await openDirectConversation(store, studentId)}`)
         }}
       />
     </Card>

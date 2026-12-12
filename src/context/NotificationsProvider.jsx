@@ -1,47 +1,52 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
-import { usePersistentState } from '@/hooks/usePersistentState'
-import { getNotifications } from '@/services/notificationsService'
+import { getNotifications, markNotificationsRead, subscribeToNotifications } from '@/services/notificationsService'
 import { NotificationsContext } from './contexts'
 
-const EMPTY = []
-
-/** Notifications list + read state (read ids persist in localStorage). */
+/** The student's notifications from the database; new ones arrive live. */
 export function NotificationsProvider({ children }) {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
   const { user } = useAuth()
-  const [readIds, setReadIds] = usePersistentState(`lp:${user?.id ?? 'guest'}:read-notifications`, EMPTY)
+  const userId = user?.id
+  const [state, setState] = useState({ userId: null, items: [] })
+  const loading = Boolean(userId) && state.userId !== userId
+  const items = useMemo(() => (state.userId === userId ? state.items : []), [state, userId])
 
   useEffect(() => {
+    if (!userId) return
     let active = true
-    getNotifications().then((list) => {
-      if (!active) return
-      setItems(list)
-      setLoading(false)
-    })
+    getNotifications()
+      .then((list) => active && setState({ userId, items: list }))
+      .catch((err) => {
+        console.error(err)
+        if (active) setState({ userId, items: [] })
+      })
+    const unsubscribe = subscribeToNotifications((n) => setState((s) => (s.userId === userId ? { ...s, items: [n, ...s.items] } : s)))
     return () => {
       active = false
+      unsubscribe()
     }
+  }, [userId])
+
+  const markIds = useCallback((ids) => {
+    if (!ids.length) return
+    setState((s) => ({ ...s, items: s.items.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n)) }))
+    markNotificationsRead(ids).catch((err) => console.error(err))
   }, [])
 
-  const markRead = useCallback(
-    (id) => setReadIds((ids) => (ids.includes(id) ? ids : [...ids, id])),
-    [setReadIds],
-  )
-  const markAllRead = useCallback(() => setReadIds(items.map((n) => n.id)), [items, setReadIds])
+  const markRead = useCallback((id) => markIds([id]), [markIds])
+  const markAllRead = useCallback(() => markIds(items.filter((n) => !n.read).map((n) => n.id)), [items, markIds])
 
-  const value = useMemo(() => {
-    const list = items.map((n) => ({ ...n, read: readIds.includes(n.id) }))
-    return {
-      notifications: list,
-      important: list.filter((n) => n.important),
-      unreadCount: list.filter((n) => !n.read).length,
+  const value = useMemo(
+    () => ({
+      notifications: items,
+      important: items.filter((n) => n.important),
+      unreadCount: items.filter((n) => !n.read).length,
       loading,
       markRead,
       markAllRead,
-    }
-  }, [items, readIds, loading, markRead, markAllRead])
+    }),
+    [items, loading, markRead, markAllRead],
+  )
 
   return <NotificationsContext value={value}>{children}</NotificationsContext>
 }

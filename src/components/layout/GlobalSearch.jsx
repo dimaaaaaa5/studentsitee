@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'r
 import { ArrowRight, BookOpen, CalendarDays, FolderKanban, Megaphone, Search, Users, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { MAIN_NAV } from '@/constants/navigation'
+import { useAsync } from '@/hooks/useAsync'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { useOpenItem } from '@/hooks/useOpenItem'
 import { searchContent } from '@/services/contentService'
@@ -25,6 +26,11 @@ export function GlobalSearch({ autoFocus = false, onDone, className }) {
   const listId = useId()
   const navigate = useNavigate()
   const openItem = useOpenItem()
+  // Результати з бази; поки нові вантажаться, лишаються попередні.
+  const { data: found } = useAsync(() => searchContent(deferred), deferred)
+  const [lastFound, setLastFound] = useState([])
+  if (found && found !== lastFound) setLastFound(found)
+  const results = useMemo(() => (deferred.trim().length >= 2 ? (found ?? lastFound) : []), [deferred, found, lastFound])
 
   const { groups, flat } = useMemo(() => {
     const q = deferred.trim().toLowerCase()
@@ -32,14 +38,14 @@ export function GlobalSearch({ autoFocus = false, onDone, className }) {
       q.length >= 2
         ? MAIN_NAV.filter((n) => n.label.toLowerCase().includes(q)).map((n) => ({ id: n.to, title: n.label, icon: n.icon, to: n.to }))
         : []
-    const raw = [...(sections.length ? [{ type: 'section', label: 'Розділи', items: sections }] : []), ...searchContent(deferred)]
+    const raw = [...(sections.length ? [{ type: 'section', label: 'Розділи', items: sections }] : []), ...results]
     // Give every result a global index for keyboard navigation.
     const all = raw.map((g, gi) => {
       const start = raw.slice(0, gi).reduce((n, x) => n + x.items.length, 0)
       return { ...g, items: g.items.map((item, j) => ({ ...item, type: g.type, index: start + j })) }
     })
     return { groups: all, flat: all.flatMap((g) => g.items) }
-  }, [deferred])
+  }, [deferred, results])
 
   useClickOutside(rootRef, () => setOpen(false), open)
 

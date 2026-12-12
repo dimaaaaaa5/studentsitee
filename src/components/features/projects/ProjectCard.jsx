@@ -15,7 +15,8 @@ export function ProjectCard({ project: p, isMember = false, linkState, to = `/pr
   const status = PROJECT_STATUS[p.status]
   const { user } = useAuth()
   const isOwner = Boolean(p.ownerId) && p.ownerId === user?.id
-  const memberCount = p.members.length
+  // Поточного студента в project.members немає — додаємо, якщо він у команді.
+  const memberCount = p.members.length + (isMember ? 1 : 0)
 
   return (
     <Card as="article" padding="none" interactive={Boolean(to)} className="group relative flex h-full flex-col overflow-hidden">
