@@ -7,6 +7,7 @@ import { PasswordRules } from '@/components/features/auth/PasswordRules'
 import { Button, Checkbox, Input, PasswordInput, Stepper } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { isPasswordValid, validateUniversityEmail } from '@/services/authService'
+import { nameFromEmail } from '@/utils/names'
 
 const STEPS = ['Пошта', 'Код', 'Пароль']
 
@@ -57,7 +58,8 @@ function EmailStep({ initialEmail, onDone }) {
 function DetailsStep({ email }) {
   const { completeRegistration } = useAuth()
   const navigate = useNavigate()
-  const [values, setValues] = useState({ firstName: '', lastName: '', password: '', confirm: '', agree: false })
+  // Ім'я та прізвище підставляємо з корпоративної пошти — студент може виправити.
+  const [values, setValues] = useState(() => ({ ...nameFromEmail(email), password: '', confirm: '', agree: false }))
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
 
@@ -89,7 +91,7 @@ function DetailsStep({ email }) {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <p className="text-white/75">
-        Пошту <strong className="text-white">{email}</strong> підтверджено. Залишилось кілька деталей.
+        Пошту <strong className="text-white">{email}</strong> підтверджено. Ім’я та прізвище ми підставили з пошти — перевірте їх і придумайте пароль.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Input placeholder="Ім’я" aria-label="Ім’я" autoComplete="given-name" value={values.firstName} onChange={(e) => set('firstName')(e.target.value)} error={errors.firstName} maxLength={40} autoFocus />

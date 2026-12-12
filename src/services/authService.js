@@ -6,7 +6,8 @@
  * contain {{ .Token }} (see supabase/README.md).
  */
 import { supabase, setRememberMe } from '@/lib/supabase'
-import { toVocative } from '@/utils/names'
+import { studyFromEmail } from '@/constants/university'
+import { nameFromEmail, toVocative } from '@/utils/names'
 import { resetRemoteStores } from './createStore'
 
 const CODE_TTL_MS = 10 * 60_000
@@ -52,14 +53,15 @@ export function requireUserId() {
 }
 
 export const PROFILE_COLUMNS =
-  'id, email, first_name, last_name, institute, department, year, specialty, group_code, bio, skills, interests, telegram, avatar_tone, avatar_url, role, created_at'
+  'id, email, first_name, last_name, institute, department, year, specialty, group_code, bio, skills, interests, telegram, phone, contact_email, avatar_tone, avatar_url, role, created_at'
 
 /** Database row → the shape the pages use. */
 export function toProfile(p) {
   if (!p) return null
-  // Акаунт, створений вручну в Supabase, може не мати імені — показуємо початок пошти.
-  const firstName = p.first_name || p.email.split('@')[0]
-  const lastName = p.last_name ?? ''
+  // Якщо ім'я ще не заповнене — беремо його з корпоративної пошти.
+  const fromEmail = nameFromEmail(p.email)
+  const firstName = p.first_name || fromEmail.firstName
+  const lastName = p.last_name || fromEmail.lastName
   return {
     id: p.id,
     email: p.email,
@@ -75,6 +77,8 @@ export function toProfile(p) {
     skills: p.skills ?? [],
     interests: p.interests ?? [],
     telegram: p.telegram,
+    phone: p.phone ?? '',
+    contactEmail: p.contact_email ?? '',
     avatarTone: p.avatar_tone,
     avatarUrl: p.avatar_url,
     role: p.role,
@@ -87,7 +91,26 @@ async function loadProfile(userId) {
   const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).single()
   if (error) throw new AuthError('profile', 'Не вдалося завантажити профіль. Оновіть сторінку.')
   currentUserId = data.id
+  if (!data.first_name || !data.last_name) return fillFromEmail(data)
   return toProfile(data)
+}
+
+/**
+ * Акаунт без імені (наприклад, створений вручну в Supabase): ім'я, прізвище, інститут,
+ * кафедру й курс заповнюємо з корпоративної пошти. Студент може змінити все в профілі.
+ */
+async function fillFromEmail(row) {
+  const names = nameFromEmail(row.email)
+  const study = studyFromEmail(row.email)
+  const patch = {
+    first_name: row.first_name || names.firstName,
+    last_name: row.last_name || names.lastName,
+    ...(study.institute && { institute: study.institute, department: study.department ?? '' }),
+    ...(study.specialty && !row.specialty && { specialty: study.specialty }),
+    ...(study.year && { year: study.year }),
+  }
+  const { data } = await supabase.from('profiles').update(patch).eq('id', row.id).select(PROFILE_COLUMNS).single()
+  return toProfile(data ?? { ...row, ...patch })
 }
 
 // Supabase Auth errors → Ukrainian messages.
@@ -199,12 +222,20 @@ export async function completeRegistration({ firstName, lastName, password }) {
   if (!isPasswordValid(password)) throw new AuthError('weak-password', 'Пароль не відповідає вимогам.')
   const userId = await sessionUserId()
   const names = { first_name: firstName.trim(), last_name: lastName.trim() }
+  const { data: s } = await supabase.auth.getSession()
+  const study = studyFromEmail(s.session.user.email)
 
   const { error } = await supabase.auth.updateUser({ password, data: { ...names, pending_registration: false } })
   if (error) throw authError(error)
   const { error: profileError } = await supabase
     .from('profiles')
-    .update({ ...names, avatar_tone: TONES[Math.floor(Math.random() * TONES.length)] })
+    .update({
+      ...names,
+      avatar_tone: TONES[Math.floor(Math.random() * TONES.length)],
+      ...(study.institute && { institute: study.institute, department: study.department ?? '' }),
+      ...(study.specialty && { specialty: study.specialty }),
+      ...(study.year && { year: study.year }),
+    })
     .eq('id', userId)
   if (profileError) throw new AuthError('profile', 'Акаунт створено, але не вдалося зберегти ім’я. Змініть його в профілі.')
   return loadProfile(userId)
@@ -234,6 +265,8 @@ const PROFILE_FIELDS = {
   skills: 'skills',
   interests: 'interests',
   telegram: 'telegram',
+  phone: 'phone',
+  contactEmail: 'contact_email',
   avatarTone: 'avatar_tone',
   avatarUrl: 'avatar_url',
 }

@@ -83,3 +83,23 @@ export const getDepartmentName = (institute, department) => INSTITUTES[institute
 export const formatStudyYear = (year) => (Number(year) > 4 ? `${Number(year) - 4} курс магістратури` : `${year} курс`)
 
 export const INTEREST_SUGGESTIONS = ['Хакатони', 'Футбол', 'Настільні ігри', 'Фотографія', 'Подорожі', 'Музика', 'Волонтерство', 'Кіно', 'Стартапи', 'Наука', 'Книги', 'Біг']
+
+/**
+ * Код напряму в корпоративній пошті: ім'я.прізвище.КОД.РІК@lpnu.ua.
+ * За ним під час реєстрації заповнюються інститут, кафедра і спеціальність.
+ * Додавайте нові коди сюди.
+ */
+export const EMAIL_PROGRAMS = {
+  ir: { institute: 'ikni', department: 'sapr', specialty: 'Системна інженерія' },
+}
+
+/** Навчання з корпоративної пошти: напрям за кодом, курс — за роком вступу. */
+export function studyFromEmail(email = '', now = new Date()) {
+  const [, , code = '', yearText = ''] = email.split('@')[0].toLowerCase().split('.')
+  const result = { ...(EMAIL_PROGRAMS[code] ?? {}) }
+  const entered = Number(yearText)
+  // Навчальний рік починається у вересні.
+  const academicYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1
+  if (entered >= 2000 && entered <= academicYear) result.year = Math.min(6, academicYear - entered + 1)
+  return result
+}

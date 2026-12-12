@@ -3,21 +3,23 @@ import { BellOff, MessageSquareDashed, SquarePen } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { EmptyState, IconButton } from '@/components/ui'
 import { SearchField } from '@/components/widgets/SearchField'
+import { useOnlineIds } from '@/hooks/useOnline'
 import { unreadCount } from '@/services/messagesService'
 import { cn } from '@/utils/cn'
 import { formatChatTime } from '@/utils/date'
 import { ConversationAvatar } from './ConversationAvatar'
-import { describeConversation } from './conversationHelpers'
+import { describeConversation, messagePreview } from './conversationHelpers'
 
 export function ConversationList({ conversations, onNewConversation, className }) {
   const [q, setQ] = useState('')
+  const online = useOnlineIds()
 
   const items = useMemo(() => {
     const query = q.trim().toLowerCase()
     return conversations
-      .map((c) => ({ c, info: describeConversation(c), last: c.messages.at(-1), unread: unreadCount(c) }))
-      .filter(({ info, last }) => !query || info.title.toLowerCase().includes(query) || last?.text.toLowerCase().includes(query))
-  }, [conversations, q])
+      .map((c) => ({ c, info: describeConversation(c, online), last: c.messages.at(-1), unread: unreadCount(c) }))
+      .filter(({ info, last }) => !query || info.title.toLowerCase().includes(query) || messagePreview(last).toLowerCase().includes(query))
+  }, [conversations, q, online])
 
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
@@ -49,7 +51,7 @@ export function ConversationList({ conversations, onNewConversation, className }
                   </span>
                   <span className="mt-0.5 flex items-center gap-2">
                     <span className={cn('truncate text-sm', unread ? 'text-fg' : 'text-muted')}>
-                      {last ? `${last.authorId === 'me' ? 'Ви: ' : ''}${last.text}` : 'Немає повідомлень'}
+                      {last ? `${last.authorId === 'me' ? 'Ви: ' : ''}${messagePreview(last)}` : 'Немає повідомлень'}
                     </span>
                     {unread > 0 && (
                       <span className={cn('ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[0.6875rem] font-bold', c.muted ? 'bg-surface-3 text-muted' : 'bg-primary text-primary-fg')} role="img" aria-label={`${unread} непрочитаних`}>

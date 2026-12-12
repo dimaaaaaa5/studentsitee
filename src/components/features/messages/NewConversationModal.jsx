@@ -3,6 +3,7 @@ import { Avatar, Modal } from '@/components/ui'
 import { SearchField } from '@/components/widgets/SearchField'
 import { formatStudyYear, getInstitute } from '@/constants/university'
 import { useAsync } from '@/hooks/useAsync'
+import { useOnlineIds } from '@/hooks/useOnline'
 import { searchStudents } from '@/services/studentsService'
 
 /** Pick a student to start (or open) a direct conversation. */
@@ -11,6 +12,7 @@ export function NewConversationModal({ open, onClose, onSelect }) {
   const query = useDeferredValue(q)
   const { data, loading } = useAsync(() => (open ? searchStudents(query) : Promise.resolve([])), `${open}:${query}`)
   const results = data ?? []
+  const online = useOnlineIds()
 
   return (
     <Modal open={open} onClose={onClose} title="Нове повідомлення" description="Оберіть студента, якому хочете написати.">
@@ -26,7 +28,7 @@ export function NewConversationModal({ open, onClose, onSelect }) {
               }}
               className="flex w-full items-center gap-3 rounded-control p-2.5 text-left transition-colors hover:bg-surface-2"
             >
-              <Avatar name={s.fullName} tone={s.avatarTone} size="sm" status={s.online ? 'online' : undefined} />
+              <Avatar name={s.fullName} src={s.avatarUrl} tone={s.avatarTone} size="sm" status={online.has(s.id) ? 'online' : undefined} />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{s.fullName}</span>
                 <span className="block truncate text-xs text-muted">

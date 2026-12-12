@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { ArrowLeft, Info, MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar, EmptyState, IconButton } from '@/components/ui'
-import { markRead, sendMessage } from '@/services/messagesService'
+import { useAuth } from '@/hooks/useAuth'
+import { isReadByOthers, markRead, sendMessage } from '@/services/messagesService'
 import { findStudent } from '@/services/studentsService'
 import { ChatComposer } from '../chat/ChatComposer'
 import { ChatMessageList } from '../chat/ChatMessageList'
@@ -13,6 +14,7 @@ import { authorName } from './conversationHelpers'
 export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggleDetails }) {
   // «друкує…» з'явиться, коли бекенд надсилатиме подію набору тексту (WebSocket).
   const typingId = null
+  const { user } = useAuth()
 
   // Opening a conversation (and new messages arriving while it is open) marks it read.
   useEffect(() => {
@@ -35,20 +37,18 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
         messages={c.messages}
         isMine={(m) => m.authorId === 'me'}
         getAuthorName={info.isGroup ? (m) => authorName(m.authorId) : undefined}
-        renderAvatar={
-          info.isGroup
-            ? (m) => {
-                const s = findStudent(m.authorId)
-                return s ? <Avatar name={s.fullName} tone={s.avatarTone} size="xs" /> : null
-              }
-            : undefined
-        }
+        isRead={(m) => isReadByOthers(c, m)}
+        renderAvatar={(m) => {
+          if (m.authorId === 'me') return <Avatar name={user.fullName} src={user.avatarUrl} tone={user.avatarTone} size="xs" />
+          const s = findStudent(m.authorId)
+          return s ? <Avatar name={s.fullName} src={s.avatarUrl} tone={s.avatarTone} size="xs" /> : null
+        }}
         typing={Boolean(typingId)}
         typingLabel={typingId ? `${authorName(typingId).split(' ')[0]} пише…` : undefined}
         empty={<EmptyState compact icon={MessageSquareText} title="Почніть розмову" description={`Напишіть перше повідомлення для ${info.title}.`} />}
       />
 
-      <ChatComposer key={c.id} autoFocus onSend={(text) => sendMessage(store, c.id, text)} />
+      <ChatComposer key={c.id} autoFocus allowFiles onSend={(text, file) => sendMessage(store, c.id, text, file)} />
     </div>
   )
 }

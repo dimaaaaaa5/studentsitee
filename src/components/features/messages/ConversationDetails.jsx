@@ -52,7 +52,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
             {info.members.map((m) => (
               <li key={m.id}>
                 <Link to={`/students/${m.id}`} className="flex items-center gap-2.5 rounded-md p-1.5 text-sm font-medium hover:bg-surface-2">
-                  <Avatar name={`${m.firstName} ${m.lastName}`} tone={m.avatarTone} size="xs" />
+                  <Avatar name={m.fullName} src={m.avatarUrl} tone={m.avatarTone} size="xs" />
                   {m.firstName} {m.lastName}
                 </Link>
               </li>

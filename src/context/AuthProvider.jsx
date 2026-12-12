@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as authService from '@/services/authService'
+import { startPresence, stopPresence } from '@/services/presenceService'
 import { AuthContext } from './contexts'
 
 /**
@@ -25,6 +26,14 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  // Позначка «в мережі» для інших студентів, поки сайт відкритий.
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return
+    startPresence(userId)
+    return stopPresence
+  }, [userId])
+
   const login = useCallback(async (credentials) => {
     const u = await authService.login(credentials)
     setUser(u)
@@ -42,7 +51,6 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
-  const userId = user?.id
   const updateProfile = useCallback(
     async (patch) => {
       const u = await authService.updateProfile(userId, patch)

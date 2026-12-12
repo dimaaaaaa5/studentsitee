@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo } from 'react'
-import { Users } from 'lucide-react'
+import { Plus, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/layout'
 import { CommunityCard } from '@/components/features/communities/CommunityCard'
 import { Button, Chip, ChipGroup, EmptyState, Select, SkeletonCard } from '@/components/ui'
@@ -36,7 +37,15 @@ export default function CommunitiesPage() {
 
   return (
     <>
-      <PageHeader title="Спільноти" description="Однодумці за інтересами — від програмування до футболу." />
+      <PageHeader
+        title="Спільноти"
+        description="Однодумці за інтересами — від програмування до футболу."
+        actions={
+          <Button as={Link} to="/communities/new" leftIcon={Plus}>
+            Створити спільноту
+          </Button>
+        }
+      />
 
       <div className="flex flex-col gap-3 @2xl:flex-row">
         <SearchField value={q} onChange={setQ} placeholder="Пошук спільнот за назвою або темою…" label="Пошук спільнот" className="flex-1" />

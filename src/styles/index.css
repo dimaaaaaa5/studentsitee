@@ -91,7 +91,8 @@
   --lp-cyan-fg: #0d6f94;
   --lp-danger-fg: #c02626;
 
-  --lp-gradient-hero: linear-gradient(135deg, #1a2370 0%, #2c3aa8 50%, #5a3ccc 100%);
+  /* Світла тема: денне небо над кампусом */
+  --lp-gradient-hero: linear-gradient(160deg, #e0edff 0%, #c7dcff 45%, #ffe9b8 100%);
   --lp-gradient-panel: linear-gradient(180deg, rgb(255 255 255 / 0), rgb(255 255 255 / 0));
 
   --lp-shadow-card: 0 1px 2px rgb(14 21 64 / 0.04), 0 8px 24px -16px rgb(14 21 64 / 0.18);

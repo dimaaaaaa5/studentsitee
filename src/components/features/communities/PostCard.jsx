@@ -1,7 +1,9 @@
 import { Heart, MessageCircle, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Avatar, Badge, Card, IconButton } from '@/components/ui'
 import { useActivity } from '@/hooks/useActivity'
 import { useAuth } from '@/hooks/useAuth'
+import { useOnline } from '@/hooks/useOnline'
 import { cn } from '@/utils/cn'
 import { formatRelative } from '@/utils/date'
 
@@ -11,15 +13,22 @@ export function PostCard({ post, onDelete }) {
   const { user } = useAuth()
   const mine = Boolean(post.ownerId) && post.ownerId === user?.id
   const liked = isLiked(post.id)
+  const online = useOnline(post.ownerId)
   const likes = post.likes + (liked ? 1 : 0)
 
   return (
     <Card as="article" className="animate-fade-up p-5">
       <header className="flex items-start gap-3">
-        <Avatar name={post.author} size="md" />
+        <Avatar name={post.author} src={post.authorAvatarUrl} tone={post.authorAvatarTone} size="md" status={online ? 'online' : undefined} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
-            {post.author}
+            {post.ownerId && !mine ? (
+              <Link to={`/students/${post.ownerId}`} className="hover:underline">
+                {post.author}
+              </Link>
+            ) : (
+              post.author
+            )}
             {post.role && (
               <Badge tone="violet" size="sm">
                 {post.role}

@@ -64,7 +64,7 @@ export function ProjectCard({ project: p, isMember = false, linkState, to = `/pr
           <span className="flex items-center gap-2">
             <span className="flex -space-x-2">
               {p.members.slice(0, 4).map((m, i) => (
-                <Avatar key={m.userId ?? `${i}-${m.name}`} name={m.name} size="xs" className="rounded-full ring-2 ring-surface" />
+                <Avatar key={m.userId ?? `${i}-${m.name}`} name={m.name} src={m.avatarUrl} tone={m.avatarTone} size="xs" className="rounded-full ring-2 ring-surface" />
               ))}
             </span>
             <span className="text-xs text-muted">

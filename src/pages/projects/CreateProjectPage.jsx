@@ -9,13 +9,14 @@ import { useAuth } from '@/hooks/useAuth'
 import { createProject } from '@/services/projectsService'
 import { ToneSwatchPicker } from '@/components/widgets/ToneSwatchPicker'
 import { cn } from '@/utils/cn'
+import { plural } from '@/utils/format'
 
 const TONE_CHOICES = ['primary', 'violet', 'cyan', 'green', 'amber', 'orange', 'pink']
 const STATUS_CHOICES = [
   { value: 'recruiting', label: 'Шукаємо учасників' },
   { value: 'active', label: 'Вже в розробці' },
 ]
-const SIZE_OPTIONS = [2, 3, 4, 5, 6, 8, 10].map((n) => ({ value: String(n), label: `${n} осіб` }))
+const SIZE_OPTIONS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50].map((n) => ({ value: String(n), label: `${n} ${plural(n, ['особа', 'особи', 'осіб'])}` }))
 
 const INITIAL = {
   title: '',
@@ -59,8 +60,13 @@ export default function CreateProjectPage() {
       return
     }
     setSubmitting(true)
-    const project = await createProject(values, user)
-    navigate(`/projects/${project.id}`, { replace: true })
+    try {
+      const project = await createProject(values, user)
+      navigate(`/projects/${project.id}`, { replace: true })
+    } catch (err) {
+      setErrors({ form: err.message })
+      setSubmitting(false)
+    }
   }
 
   // Live preview uses the same card as the listing.
@@ -72,7 +78,7 @@ export default function CreateProjectPage() {
     tone: values.tone,
     skills: values.skills,
     lookingFor: values.lookingFor,
-    members: [{ userId: user.id, name: fullName, role: 'Автор проєкту' }],
+    members: [{ userId: user.id, name: fullName, role: 'Автор проєкту', avatarUrl: user.avatarUrl, avatarTone: user.avatarTone }],
     maxMembers: Number(values.maxMembers),
     ownerId: user.id,
   }
@@ -173,6 +179,11 @@ export default function CreateProjectPage() {
             </div>
           </div>
 
+          {errors.form && (
+            <p role="alert" className="rounded-control border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger-fg">
+              {errors.form}
+            </p>
+          )}
           <div className="flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
             <Button as={Link} to="/projects" variant="secondary">
               Скасувати

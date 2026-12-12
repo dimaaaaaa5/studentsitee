@@ -8,7 +8,7 @@ import { SKILL_SUGGESTIONS } from '@/constants/projects'
 import { departmentOptions, instituteOptions, INTEREST_SUGGESTIONS, STUDY_YEARS } from '@/constants/university'
 import { useAuth } from '@/hooks/useAuth'
 
-const FIELDS = ['firstName', 'lastName', 'institute', 'department', 'year', 'specialty', 'group', 'bio', 'skills', 'interests', 'telegram', 'avatarTone', 'avatarUrl']
+const FIELDS = ['firstName', 'lastName', 'institute', 'department', 'year', 'specialty', 'group', 'bio', 'skills', 'interests', 'telegram', 'phone', 'contactEmail', 'avatarTone', 'avatarUrl']
 
 function Section({ title, description, children }) {
   return (
@@ -48,6 +48,8 @@ export default function ProfileEditPage() {
     if (values.firstName.trim().length < 2) found.firstName = 'Вкажіть ім’я.'
     if (values.lastName.trim().length < 2) found.lastName = 'Вкажіть прізвище.'
     if (values.telegram && !/^@[a-zA-Z0-9_]{4,32}$/.test(values.telegram)) found.telegram = 'Формат: @username (латиниця, цифри, _).'
+    if (values.phone && !/^\+?[0-9 ()-]{7,20}$/.test(values.phone)) found.phone = 'Формат: +380 67 123 45 67.'
+    if (values.contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.contactEmail)) found.contactEmail = 'Неправильний формат пошти.'
     setErrors(found)
     if (Object.keys(found).length) {
       document.querySelector('[aria-invalid="true"]')?.focus()
@@ -77,7 +79,7 @@ export default function ProfileEditPage() {
       {!welcome && <BackLink to="/profile">Профіль</BackLink>}
       <PageHeader
         title={welcome ? `Вітаємо, ${user.firstNameVocative}!` : 'Редагування профілю'}
-        description={welcome ? 'Розкажіть трохи про себе — це допоможе знайти однодумців. Можна заповнити пізніше.' : 'Ці дані бачать інші студенти. Пошта прихована.'}
+        description={welcome ? 'Інститут і курс ми заповнили з корпоративної пошти. Додайте номер групи й розкажіть трохи про себе.' : 'Ці дані бачать інші студенти.'}
       />
       <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-5">
         <Section title="Фото та ім’я">
@@ -113,7 +115,15 @@ export default function ProfileEditPage() {
           <Textarea label="Коротко про себе" rows={3} maxLength={300} placeholder="Чим цікавитеся, що шукаєте в спільноті" value={values.bio} onChange={(e) => set('bio')(e.target.value)} hint={`${values.bio.length}/300`} />
           <TagInput label="Навички" placeholder="React, Python, Figma…" value={values.skills} onChange={set('skills')} suggestions={SKILL_SUGGESTIONS} max={12} />
           <TagInput label="Інтереси" placeholder="Хакатони, футбол…" value={values.interests} onChange={set('interests')} suggestions={INTEREST_SUGGESTIONS} max={12} />
-          <Input label="Telegram" placeholder="@username" value={values.telegram} onChange={(e) => set('telegram')(e.target.value.trim())} error={errors.telegram} hint="Необов’язково. Показується у вашому профілі." maxLength={33} />
+        </Section>
+
+        <Section title="Контакти" description="Необов’язково. Їх бачать інші студенти у вашому профілі.">
+          <Input label="Корпоративна пошта" value={user.email} readOnly disabled hint="Змінити не можна — це ваш логін." />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Telegram" placeholder="@username" value={values.telegram} onChange={(e) => set('telegram')(e.target.value.trim())} error={errors.telegram} maxLength={33} />
+            <Input label="Телефон" type="tel" placeholder="+380 67 123 45 67" value={values.phone} onChange={(e) => set('phone')(e.target.value)} error={errors.phone} maxLength={20} />
+          </div>
+          <Input label="Інша пошта" type="email" placeholder="name@gmail.com" value={values.contactEmail} onChange={(e) => set('contactEmail')(e.target.value.trim())} error={errors.contactEmail} maxLength={120} />
         </Section>
 
         {errors.form && (

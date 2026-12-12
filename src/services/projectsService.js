@@ -9,7 +9,7 @@ export const PROJECT_SORTS = [
   { value: 'team', label: 'Розмір команди' },
 ]
 
-const SELECT = '*, project_members(user_id, role, joined_at, profile:profiles(first_name, last_name))'
+const SELECT = '*, project_members(user_id, role, joined_at, profile:profiles(first_name, last_name, email, avatar_url, avatar_tone))'
 
 /**
  * members[0] — автор. Поточного студента (якщо він учасник, а не автор) у списку немає:
@@ -19,7 +19,7 @@ function fromRow(p, me) {
   const members = [...(p.project_members ?? [])]
     .filter((m) => m.user_id === p.owner_id || m.user_id !== me)
     .sort((a, b) => Number(b.user_id === p.owner_id) - Number(a.user_id === p.owner_id) || new Date(a.joined_at) - new Date(b.joined_at))
-    .map((m) => ({ userId: m.user_id, name: fullNameOf(m.profile), role: m.role }))
+    .map((m) => ({ userId: m.user_id, name: fullNameOf(m.profile), role: m.role, avatarUrl: m.profile?.avatar_url, avatarTone: m.profile?.avatar_tone }))
   return {
     id: p.id,
     title: p.title,

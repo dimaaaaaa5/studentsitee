@@ -59,7 +59,7 @@ function PostsFeed({ community }) {
           avatarTone={user.avatarTone}
           avatarUrl={user.avatarUrl}
           communityName={community.name}
-          onSubmit={(text) => createCommunityPost({ communityId: community.id, author: fullName, ownerId: user.id, text })}
+          onSubmit={(text) => createCommunityPost({ communityId: community.id, author: fullName, authorAvatarUrl: user.avatarUrl, authorAvatarTone: user.avatarTone, text })}
         />
       ) : (
         <Card className="flex flex-col items-start gap-3 border-dashed p-5 sm:flex-row sm:items-center">

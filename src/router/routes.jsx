@@ -43,6 +43,7 @@ export const router = createBrowserRouter([
               { path: 'projects/new', handle: { title: 'Новий проєкт' }, lazy: page(() => import('@/pages/projects/CreateProjectPage')) },
               { path: 'projects/:id', handle: { title: 'Проєкти' }, lazy: page(() => import('@/pages/projects/ProjectDetailPage')) },
               { path: 'communities', handle: { title: 'Спільноти' }, lazy: page(() => import('@/pages/communities/CommunitiesPage')) },
+              { path: 'communities/new', handle: { title: 'Нова спільнота' }, lazy: page(() => import('@/pages/communities/CreateCommunityPage')) },
               { path: 'communities/:id', handle: { title: 'Спільноти' }, lazy: page(() => import('@/pages/communities/CommunityDetailPage')) },
               { path: 'events', handle: { title: 'Події' }, lazy: page(() => import('@/pages/events/EventsPage')) },
               { path: 'meet', handle: { title: 'Знайомства' }, lazy: page(() => import('@/pages/meet/MeetPage')) },

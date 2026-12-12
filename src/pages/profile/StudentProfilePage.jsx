@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Skeleton } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMessages } from '@/hooks/useMessages'
+import { useOnline } from '@/hooks/useOnline'
 import { openDirectConversation } from '@/services/messagesService'
 import { getStudent } from '@/services/studentsService'
 
@@ -15,6 +16,7 @@ export default function StudentProfilePage() {
   const { id } = useParams()
   const { data: student, loading, error } = useAsync(() => getStudent(id), id)
   const { store } = useMessages()
+  const online = useOnline(id)
   const navigate = useNavigate()
   useDocumentTitle(student?.fullName)
 
@@ -40,7 +42,7 @@ export default function StudentProfilePage() {
       <BackLink to="/messages">Повідомлення</BackLink>
       <ProfileHeader
         profile={student}
-        online={student.online}
+        online={online}
         actions={
           <Button leftIcon={MessageSquare} onClick={async () => navigate(`/messages/${await openDirectConversation(store, student.id)}`)}>
             Написати повідомлення

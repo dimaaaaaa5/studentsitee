@@ -28,6 +28,15 @@ export function ActivityProvider({ children }) {
     }
   }, [userId])
 
+  // Перечитати з бази (наприклад, база сама додала студента в створену ним спільноту).
+  const reloadActivity = useCallback(
+    () =>
+      getMyActivity()
+        .then((loaded) => setState({ userId, sets: loaded }))
+        .catch((err) => console.error(err)),
+    [userId],
+  )
+
   const change = useCallback(
     (kind, id, on) =>
       setState((s) => {
@@ -79,8 +88,9 @@ export function ActivityProvider({ children }) {
       toggleSavedResource: toggle('saved'),
       toggleReserved: toggle('reserved'),
       markViewed,
+      reloadActivity,
     }),
-    [sets, toggle, markViewed],
+    [sets, toggle, markViewed, reloadActivity],
   )
 
   return <ActivityContext value={value}>{children}</ActivityContext>

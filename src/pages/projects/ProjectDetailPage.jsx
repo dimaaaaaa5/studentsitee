@@ -135,8 +135,9 @@ export default function ProjectDetailPage() {
       <BackLink to="/projects">Проєкти</BackLink>
       <ContentWithAside aside={aside}>
         <div className="flex flex-col gap-5">
-          <Card as="header" padding="none" className="overflow-hidden">
-            <div className={cn('h-2 bg-gradient-to-r', getTone(project.tone).gradient)} aria-hidden />
+          {/* Без overflow-hidden: інакше список «Статус» обрізається краєм картки. */}
+          <Card as="header" padding="none">
+            <div className={cn('h-2 rounded-t-card bg-gradient-to-r', getTone(project.tone).gradient)} aria-hidden />
             <div className="p-6 sm:p-8">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={status.tone} dot>

@@ -8,6 +8,7 @@ import { describeConversation } from '@/components/features/messages/conversatio
 import { NewConversationModal } from '@/components/features/messages/NewConversationModal'
 import { Card, EmptyState, Modal } from '@/components/ui'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useOnlineIds } from '@/hooks/useOnline'
 import { useMessages } from '@/hooks/useMessages'
 import { deleteConversation, markUnread, openDirectConversation, toggleMute } from '@/services/messagesService'
 import { cn } from '@/utils/cn'
@@ -25,7 +26,8 @@ export default function MessagesPage() {
   const wide = useMediaQuery('(min-width: 1280px)')
 
   const conversation = conversations.find((c) => c.id === conversationId)
-  const info = conversation && describeConversation(conversation)
+  const online = useOnlineIds()
+  const info = conversation && describeConversation(conversation, online)
 
   const renderDetails = (inDialog) =>
     conversation && (

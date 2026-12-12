@@ -1,3 +1,5 @@
+import { nameFromEmail } from '@/utils/names'
+
 /** Throws a readable Error when a Supabase query fails, otherwise returns its data. */
 export async function run(query) {
   const { data, error } = await query
@@ -19,4 +21,9 @@ export const searchPattern = (q) => `%${q.trim().replace(/[%_,()*:."'\\]/g, ' ')
 /** Count from an embedded `table(count)` select. */
 export const embeddedCount = (rel) => rel?.[0]?.count ?? 0
 
-export const fullNameOf = (p) => (p ? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() : '') || 'Студент'
+/** Full name from a profiles row; empty names are taken from the corporate e-mail. */
+export function fullNameOf(p) {
+  if (!p) return 'Студент'
+  const fromEmail = p.email ? nameFromEmail(p.email) : { firstName: '', lastName: '' }
+  return `${p.first_name || fromEmail.firstName} ${p.last_name || fromEmail.lastName}`.trim() || 'Студент'
+}

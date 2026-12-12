@@ -10,7 +10,7 @@ export const COMMUNITY_SORTS = [
   { value: 'new', label: 'Нові' },
 ]
 
-const SELECT = '*, community_members(count), admins:community_members(role, profile:profiles(first_name, last_name))'
+const SELECT = '*, community_members(count), admins:community_members(role, profile:profiles(first_name, last_name, email, avatar_url, avatar_tone))'
 
 async function myCommunityIds() {
   const rows = await run(supabase.from('community_members').select('community_id').eq('user_id', getUserId()))
@@ -47,6 +47,34 @@ export async function getCommunity(id) {
   return item
 }
 
+/** A student creates a community and becomes its administrator (the database does this). */
+export async function createCommunity(input) {
+  try {
+    const row = await run(
+      supabase
+        .from('communities')
+        .insert({
+          name: input.name.trim(),
+          category: input.category,
+          tone: input.tone,
+          description: input.description.trim(),
+          about: input.about.trim(),
+          tags: input.tags,
+          schedule: input.schedule.trim() || null,
+          location: input.location.trim() || null,
+          contact: input.contact.trim() || null,
+          founded_year: new Date().getFullYear(),
+        })
+        .select('id')
+        .single(),
+    )
+    return row.id
+  } catch (err) {
+    if (err.code === '23505') throw new Error('Спільнота з такою назвою вже існує.')
+    throw err
+  }
+}
+
 export const getPopularCommunities = async (limit = 3) => (await getCommunities()).sort((a, b) => b.members - a.members).slice(0, limit)
 
 // ---------- posts ----------
@@ -61,7 +89,7 @@ async function loadPosts(communityId) {
     run(
       supabase
         .from('community_posts')
-        .select('id, community_id, author_id, text, created_at, author:profiles(first_name, last_name), post_likes(count)')
+        .select('id, community_id, author_id, text, created_at, author:profiles(first_name, last_name, email, avatar_url, avatar_tone), post_likes(count)')
         .eq('community_id', communityId)
         .order('created_at', { ascending: false })
         .limit(100),
@@ -77,6 +105,8 @@ async function loadPosts(communityId) {
     id: p.id,
     communityId: p.community_id,
     author: fullNameOf(p.author),
+    authorAvatarUrl: p.author?.avatar_url,
+    authorAvatarTone: p.author?.avatar_tone,
     role: adminIds.has(p.author_id) ? 'Адміністратор' : undefined,
     text: p.text,
     createdAt: p.created_at,
@@ -93,9 +123,9 @@ export async function getCommunityPosts(communityId) {
   return []
 }
 
-export async function createCommunityPost({ communityId, author, text }) {
+export async function createCommunityPost({ communityId, author, authorAvatarUrl, authorAvatarTone, text }) {
   const row = await run(supabase.from('community_posts').insert({ community_id: communityId, text: text.trim() }).select('id, author_id, created_at').single())
-  const post = { id: row.id, communityId, author, text: text.trim(), createdAt: row.created_at, likes: 0, comments: 0, ownerId: row.author_id }
+  const post = { id: row.id, communityId, author, authorAvatarUrl, authorAvatarTone, text: text.trim(), createdAt: row.created_at, likes: 0, comments: 0, ownerId: row.author_id }
   communityPostsStore.set((posts) => [post, ...posts])
   return post
 }
