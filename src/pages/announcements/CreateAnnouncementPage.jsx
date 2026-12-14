@@ -20,7 +20,7 @@ const INITIAL = {
   location: '',
   contact: '',
   deadline: '',
-  authorName: 'Львівська політехніка',
+  authorName: 'Адміністрація LP Community',
   authorRole: 'Офіційне джерело',
   authorType: 'official',
   pinned: false,
@@ -67,13 +67,13 @@ export default function CreateAnnouncementPage() {
     }
   }
 
-  // Оголошення про Політехніку публікує лише адміністрація.
+  // Оголошення публікує лише адміністрація.
   if (!user.isStaff) return <Navigate to="/announcements" replace />
 
   return (
     <>
       <BackLink to="/announcements">Оголошення</BackLink>
-      <PageHeader title="Нове оголошення" description="Офіційні новини та можливості Політехніки. Студентам — сповіщення про нове оголошення." />
+      <PageHeader title="Нове оголошення" description="Новини та можливості для студентів. Студентам — сповіщення про нове оголошення." />
       <Card as="form" onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-5 p-6 sm:p-8">
         <Field id="announcement-category" label="Категорія">
           <ChipGroup label="Категорія" options={CATEGORY_OPTIONS} value={values.category} onChange={set('category')} />

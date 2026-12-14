@@ -44,7 +44,7 @@ export default function LoginPage() {
   return (
     <AuthCard>
       <h2 className="text-[1.75rem] font-extrabold">Вхід</h2>
-      <p className="mt-2 text-white/70">Увійдіть за допомогою корпоративної пошти НУ «Львівська політехніка».</p>
+      <p className="mt-2 text-white/70">Увійдіть за допомогою корпоративної пошти @lpnu.ua.</p>
 
       {notice && (
         <p role="status" className="mt-4 rounded-control border border-success/40 bg-success/10 px-4 py-3 text-sm text-success">

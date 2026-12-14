@@ -53,7 +53,7 @@ function NewPostModal({ open, onClose, onCreated }) {
         <Textarea label="Опис" rows={4} maxLength={2000} placeholder="Кого шукаєте, рівень, що взяти з собою" value={values.text} onChange={(e) => set('text')(e.target.value)} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Коли" maxLength={120} placeholder="Щочетверга о 18:00" value={values.schedule} onChange={(e) => set('schedule')(e.target.value)} />
-          <Input label="Де" maxLength={120} placeholder="Стадіон «Політехнік»" value={values.location} onChange={(e) => set('location')(e.target.value)} />
+          <Input label="Де" maxLength={120} placeholder="Спортзал, корпус 1" value={values.location} onChange={(e) => set('location')(e.target.value)} />
         </div>
         <Input label="Контакт" maxLength={120} placeholder="@telegram_group або телефон" hint="Необов’язково — вам також можна написати в повідомленнях." value={values.contact} onChange={(e) => set('contact')(e.target.value)} />
         {errors.form && (

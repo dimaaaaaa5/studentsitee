@@ -29,4 +29,4 @@ const nav = (to) => MAIN_NAV.find((n) => n.to === to)
 export const BOTTOM_NAV = [nav('/'), nav('/board'), nav('/events'), nav('/messages'), { action: 'menu', label: 'Меню', icon: Menu }]
 
 export const APP_NAME = 'LP Community'
-export const UNIVERSITY_NAME = 'Львівська Політехніка'
+export const APP_TAGLINE = 'Студентська спільнота'

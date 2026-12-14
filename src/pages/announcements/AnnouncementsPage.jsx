@@ -53,7 +53,7 @@ export default function AnnouncementsPage() {
     <>
       <PageHeader
         title="Оголошення"
-        description="Офіційні новини та можливості Політехніки."
+        description="Новини та можливості для студентів."
         actions={
           user.isStaff && (
             <Button as={Link} to="/announcements/new" leftIcon={Plus}>

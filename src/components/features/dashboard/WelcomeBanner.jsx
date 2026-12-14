@@ -23,7 +23,7 @@ export function WelcomeBanner({ name, eventsToday, unread }) {
         <p className={cn('text-sm font-medium', day ? 'text-[#0f1a4a]/70' : 'text-white/70')}>{formatToday()}</p>
         <h1 className={cn('mt-2 text-title sm:text-[2.25rem]', day ? 'text-[#0f1a4a]' : 'text-white')}>Привіт, {name}!</h1>
         <p className={cn('mt-3 sm:text-lg', day ? 'text-[#0f1a4a]/80' : 'text-white/85')}>
-          Твій простір у Політехніці. Знаходь можливості та будь частиною спільноти.
+          Твій студентський простір. Знаходь можливості та будь частиною спільноти.
         </p>
         {summary.length > 0 && (
           <p

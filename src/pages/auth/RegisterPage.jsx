@@ -34,7 +34,7 @@ function EmailStep({ initialEmail, onDone }) {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <p className="text-white/75">
-        Введіть вашу корпоративну пошту НУ «Львівська політехніка». На неї буде надіслано код підтвердження.
+        Введіть вашу корпоративну пошту @lpnu.ua. На неї буде надіслано код підтвердження.
       </p>
       <Input
         type="email"
