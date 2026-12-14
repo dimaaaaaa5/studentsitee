@@ -2,7 +2,6 @@ import { ContentWithAside } from '@/components/layout'
 import { EventsCalendarWidget } from '@/components/features/dashboard/EventsCalendarWidget'
 import { ImportantNotifications } from '@/components/features/dashboard/ImportantNotifications'
 import { LatestAnnouncements } from '@/components/features/dashboard/LatestAnnouncements'
-import { PopularCommunities } from '@/components/features/dashboard/PopularCommunities'
 import { QuickLinks } from '@/components/features/dashboard/QuickLinks'
 import { RecentProjects } from '@/components/features/dashboard/RecentProjects'
 import { UpcomingEvents } from '@/components/features/dashboard/UpcomingEvents'
@@ -23,7 +22,7 @@ import { isToday } from '@/utils/date'
 export default function HomePage() {
   const { user } = useAuth()
   const { unreadCount } = useNotifications()
-  const { joinedCommunities, goingEvents, joinedProjects } = useActivity()
+  const { goingEvents, joinedProjects, savedResources } = useActivity()
   const myProjects = useStore(projectsStore)
   const myEvents = useStore(eventsStore)
   const eventsToday = withSharedEvents(myEvents).filter((e) => isToday(e.startsAt)).length
@@ -34,9 +33,9 @@ export default function HomePage() {
       <ProfileCard
         user={user}
         stats={[
-          { label: 'Спільноти', value: joinedCommunities.length },
           { label: 'Події', value: goingEvents.length + myEvents.filter((e) => e.ownerId === user.id).length },
           { label: 'Проєкти', value: joinedProjects.length + myProjects.filter((p) => p.ownerId === user.id).length },
+          { label: 'Збережені', value: savedResources.length },
         ]}
       />
       <RankedList title="Популярні теми" items={topics ?? []} empty="Тем поки немає" />
@@ -52,12 +51,9 @@ export default function HomePage() {
         <QuickLinks />
         <div className="grid gap-5 @xl:grid-cols-2">
           <LatestAnnouncements />
-          <PopularCommunities />
-        </div>
-        <div className="grid gap-5 @xl:grid-cols-2">
           <UpcomingEvents />
-          <ImportantNotifications />
         </div>
+        <ImportantNotifications />
         <RecentProjects />
       </div>
     </ContentWithAside>

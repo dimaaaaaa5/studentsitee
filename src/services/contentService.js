@@ -2,13 +2,11 @@ import { supabase } from '@/lib/supabase'
 import { startOfDay } from '@/utils/date'
 import { getAnnouncement } from './announcementsService'
 import { run, searchPattern } from './api'
-import { getCommunity } from './communitiesService'
 import { eventsStore, withSharedEvents } from './eventsService'
 import { projectsStore } from './projectsService'
 
 // Дані для головної сторінки, перегляду в діалозі та пошуку в шапці.
 export { getLatestAnnouncements } from './announcementsService'
-export { getPopularCommunities } from './communitiesService'
 export { getRecentProjects } from './projectsService'
 
 export async function getUpcomingEvents(limit = 4) {
@@ -27,7 +25,6 @@ export const getPopularTopics = async () => []
 /** Fetch a single item by type + id (used by the preview dialog). */
 export async function getItem(type, id) {
   if (type === 'announcement') return getAnnouncement(id)
-  if (type === 'community') return getCommunity(id)
   const store = type === 'project' ? projectsStore : type === 'event' ? eventsStore : null
   const item = store && (await store.ensure()).find((x) => x.id === id)
   if (!item) throw new Error('Матеріал не знайдено')
@@ -43,9 +40,8 @@ export async function searchContent(query, limitPerType = 4) {
   const match = (...fields) => fields.some((f) => f?.toLowerCase().includes(lower))
   const find = (table, columns, select) => run(supabase.from(table).select(select).or(columns.map((c) => `${c}.ilike.${p}`).join(',')).limit(limitPerType))
 
-  const [announcements, communities, resources, events, projects] = await Promise.all([
+  const [announcements, resources, events, projects] = await Promise.all([
     find('announcements', ['title', 'excerpt'], 'id, title, author_name'),
-    find('communities', ['name', 'description'], 'id, name, tags'),
     find('resources', ['title', 'description', 'author'], 'id, title, author'),
     eventsStore.ensure(),
     projectsStore.ensure(),
@@ -58,7 +54,6 @@ export async function searchContent(query, limitPerType = 4) {
       label: 'Події',
       items: events.filter((e) => match(e.title, e.description, e.location)).map((e) => ({ id: e.id, title: e.title, meta: e.location })),
     },
-    { type: 'community', label: 'Спільноти', items: communities.map((c) => ({ id: c.id, title: c.name, meta: (c.tags ?? []).join(' · ') })) },
     {
       type: 'project',
       label: 'Проєкти',

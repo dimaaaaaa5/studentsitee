@@ -1,11 +1,11 @@
-import { BookOpen, CalendarDays, FolderKanban, Users } from 'lucide-react'
+import { BookOpen, CalendarDays, FolderKanban, Megaphone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { tone } from '@/constants/theme'
 import { cn } from '@/utils/cn'
 
 // The four shortcut tiles from slide 2 (letter badge + title + subtitle).
 const LINKS = [
-  { to: '/communities', letter: 'С', title: 'Спільноти', text: 'Однодумці за інтересами', tone: 'primary', icon: Users },
+  { to: '/announcements', letter: 'О', title: 'Оголошення', text: 'Новини та можливості', tone: 'primary', icon: Megaphone },
   { to: '/projects', letter: 'П', title: 'Проєкти', text: 'IT-проєкти та стажування', tone: 'violet', icon: FolderKanban },
   { to: '/study', letter: 'Б', title: 'Бібліотека', text: 'Підручники та методички', tone: 'green', icon: BookOpen },
   { to: '/events', letter: 'Д', title: 'Події', text: 'Лекції та воркшопи', tone: 'orange', icon: CalendarDays },

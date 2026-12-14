@@ -6,28 +6,27 @@ import {
   Megaphone,
   Menu,
   MessageSquare,
-  Users,
+  ShieldBan,
+  StickyNote,
 } from 'lucide-react'
 
-// Sidebar order follows slides 3–4 of the presentation (the most complete variant).
 export const MAIN_NAV = [
   { to: '/', label: 'Головна', icon: House, end: true },
   { to: '/announcements', label: 'Оголошення', icon: Megaphone },
+  { to: '/board', label: 'Студ-дошка', icon: StickyNote },
   { to: '/messages', label: 'Повідомлення', icon: MessageSquare },
   { to: '/study', label: 'Навчання', icon: BookOpen },
   { to: '/projects', label: 'Проєкти', icon: FolderKanban },
-  { to: '/communities', label: 'Спільноти', icon: Users },
   { to: '/events', label: 'Події', icon: CalendarDays },
 ]
 
+/** Shown only to moderators and admins. */
+export const STAFF_NAV = [{ to: '/admin/blacklist', label: 'Чорний список', icon: ShieldBan }]
+
+const nav = (to) => MAIN_NAV.find((n) => n.to === to)
+
 // Mobile bottom bar: the most used sections + a button that opens the full menu.
-export const BOTTOM_NAV = [
-  MAIN_NAV[0],
-  MAIN_NAV[1],
-  MAIN_NAV[6],
-  MAIN_NAV[2],
-  { action: 'menu', label: 'Меню', icon: Menu },
-]
+export const BOTTOM_NAV = [nav('/'), nav('/board'), nav('/events'), nav('/messages'), { action: 'menu', label: 'Меню', icon: Menu }]
 
 export const APP_NAME = 'LP Community'
 export const UNIVERSITY_NAME = 'Львівська Політехніка'

@@ -5,7 +5,7 @@ import { nextSearchParams } from '@/utils/searchParams'
 const PARAM = 'preview'
 
 /**
- * Opens any content item (announcement, event, community, project) in the global
+ * Opens any content item (announcement, event, project) in the global
  * preview dialog by putting `?preview=type:id` in the URL. Because it lives in the
  * URL, previews are linkable and the browser Back button closes them.
  */

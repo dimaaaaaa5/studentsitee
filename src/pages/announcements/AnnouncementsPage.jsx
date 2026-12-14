@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Megaphone, SlidersHorizontal } from 'lucide-react'
+import { Megaphone, Plus, SlidersHorizontal } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/layout'
 import { AnnouncementCard } from '@/components/features/announcements/AnnouncementCard'
 import { Button, Card, Checkbox, ChipGroup, EmptyState, Select, SkeletonCard } from '@/components/ui'
@@ -9,6 +10,7 @@ import { SearchField } from '@/components/widgets/SearchField'
 import { ANNOUNCEMENT_CATEGORIES, toOptions } from '@/constants/categories'
 import { useActivity } from '@/hooks/useActivity'
 import { useAsync } from '@/hooks/useAsync'
+import { useAuth } from '@/hooks/useAuth'
 import { useQueryState, useResetQuery } from '@/hooks/useQueryState'
 import { useReturnState } from '@/hooks/useReturnState'
 import {
@@ -24,6 +26,7 @@ const FILTER_KEYS = ['q', 'category', 'sort', 'period', 'author', 'pinned']
 
 /** Оголошення (slide 3). All filters live in the URL so they survive Back and can be shared. */
 export default function AnnouncementsPage() {
+  const { user } = useAuth()
   const [q, setQ] = useQueryState('q')
   const [category, setCategory] = useQueryState('category', 'all')
   const [sort, setSort] = useQueryState('sort', 'new')
@@ -48,7 +51,17 @@ export default function AnnouncementsPage() {
 
   return (
     <>
-      <PageHeader title="Оголошення" />
+      <PageHeader
+        title="Оголошення"
+        description="Офіційні новини та можливості Політехніки."
+        actions={
+          user.isStaff && (
+            <Button as={Link} to="/announcements/new" leftIcon={Plus}>
+              Додати оголошення
+            </Button>
+          )
+        }
+      />
 
       <div className="flex flex-col gap-3 @3xl:flex-row">
         <SearchField value={q} onChange={setQ} placeholder="Пошук за назвою або ключовим словом…" label="Пошук оголошень" className="flex-1" />

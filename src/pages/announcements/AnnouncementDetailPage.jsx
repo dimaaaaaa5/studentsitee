@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { AlarmClock, CalendarDays, Check, Eye, Link2, MapPin, Megaphone, Pin, Send } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { AlarmClock, CalendarDays, Check, Eye, Link2, MapPin, Megaphone, Pin, Send, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BackLink, ContentWithAside } from '@/components/layout'
-import { Avatar, Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui'
+import { Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, Skeleton } from '@/components/ui'
 import { AccentListItem } from '@/components/widgets/AccentListItem'
 import { CoverArt } from '@/components/widgets/CoverArt'
 import { MetaList } from '@/components/widgets/MetaList'
@@ -10,11 +10,46 @@ import { SectionCard } from '@/components/widgets/SectionCard'
 import { ANNOUNCEMENT_CATEGORIES } from '@/constants/categories'
 import { useActivity } from '@/hooks/useActivity'
 import { useAsync } from '@/hooks/useAsync'
+import { useAuth } from '@/hooks/useAuth'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useOpenItem } from '@/hooks/useOpenItem'
-import { getAnnouncement, getRelatedAnnouncements } from '@/services/announcementsService'
+import { deleteAnnouncement, getAnnouncement, getRelatedAnnouncements } from '@/services/announcementsService'
 import { formatDayMonth, formatLongDate, formatShortDate, formatTime } from '@/utils/date'
 import { formatCount, plural } from '@/utils/format'
+
+/** Staff can delete announcements. */
+function DeleteAnnouncement({ item }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+  return (
+    <>
+      <Button variant="ghost" leftIcon={Trash2} onClick={() => setOpen(true)} className="text-danger-fg hover:bg-danger/10 hover:text-danger-fg">
+        Видалити оголошення
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={async () => {
+          try {
+            await deleteAnnouncement(item.id)
+            navigate('/announcements', { replace: true })
+          } catch (err) {
+            setError(err.message)
+          }
+        }}
+        title="Видалити оголошення?"
+        description={`«${item.title}» буде видалено без можливості відновлення.`}
+      >
+        {error && (
+          <p role="alert" className="text-sm text-danger-fg">
+            {error}
+          </p>
+        )}
+      </ConfirmDialog>
+    </>
+  )
+}
 
 function CopyLinkButton() {
   const [copied, setCopied] = useState(false)
@@ -77,6 +112,7 @@ export default function AnnouncementDetailPage() {
   const { id } = useParams()
   const { data: item, loading, error } = useAsync(() => getAnnouncement(id), id)
   const { markViewed, isViewed } = useActivity()
+  const { user } = useAuth()
   useDocumentTitle(item?.title)
   const [now] = useState(() => Date.now())
 
@@ -131,8 +167,9 @@ export default function AnnouncementDetailPage() {
             item.contact && { icon: Send, label: `Контакт: ${item.contact}` },
           ]}
         />
-        <div className="mt-5">
+        <div className="mt-5 flex flex-col items-start gap-2">
           <CopyLinkButton />
+          {user.isStaff && <DeleteAnnouncement item={item} />}
         </div>
       </Card>
       <Related item={item} />
@@ -157,7 +194,15 @@ export default function AnnouncementDetailPage() {
             <div className="mt-5 flex items-center gap-3">
               <Avatar name={item.author.name} size="md" tone={item.author.type === 'student' ? undefined : cat.tone} />
               <div className="min-w-0">
-                <p className="font-semibold">{item.author.name}</p>
+                <p className="font-semibold">
+                  {item.ownerId && item.ownerId !== user.id ? (
+                    <Link to={`/students/${item.ownerId}`} className="hover:underline">
+                      {item.author.name}
+                    </Link>
+                  ) : (
+                    item.author.name
+                  )}
+                </p>
                 <p className="text-sm text-muted">
                   {item.author.role} · <time dateTime={item.publishedAt}>{formatShortDate(item.publishedAt)}</time>
                 </p>

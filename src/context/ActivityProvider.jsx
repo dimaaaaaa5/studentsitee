@@ -4,11 +4,11 @@ import { getMyActivity, registerView, setActivity } from '@/services/activitySer
 import { ActivityContext } from './contexts'
 
 /**
- * The current student's participation: joined communities and projects, events they're
- * going to, liked posts, viewed announcements, saved materials, reserved books.
+ * The current student's participation: joined projects, events they're going to,
+ * viewed announcements, saved materials, reserved books.
  * Loaded from the database; changes show at once and are saved in the background.
  */
-const EMPTY = { joined: [], going: [], projects: [], liked: [], viewed: [], saved: [], reserved: [] }
+const EMPTY = { going: [], projects: [], viewed: [], saved: [], reserved: [] }
 
 export function ActivityProvider({ children }) {
   const { user } = useAuth()
@@ -70,21 +70,16 @@ export function ActivityProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      joinedCommunities: sets.joined,
       goingEvents: sets.going,
       joinedProjects: sets.projects,
-      isJoined: (id) => sets.joined.includes(id),
       isGoing: (id) => sets.going.includes(id),
       isProjectMember: (id) => sets.projects.includes(id),
-      isLiked: (id) => sets.liked.includes(id),
       isViewed: (id) => sets.viewed.includes(id),
       savedResources: sets.saved,
       isSaved: (id) => sets.saved.includes(id),
       isReserved: (id) => sets.reserved.includes(id),
-      toggleCommunity: toggle('joined'),
       toggleEvent: toggle('going'),
       toggleProject: toggle('projects'),
-      toggleLike: toggle('liked'),
       toggleSavedResource: toggle('saved'),
       toggleReserved: toggle('reserved'),
       markViewed,

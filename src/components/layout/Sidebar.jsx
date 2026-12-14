@@ -3,7 +3,8 @@ import { useEffect } from 'react'
 import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { IconButton } from '@/components/ui'
-import { MAIN_NAV } from '@/constants/navigation'
+import { MAIN_NAV, STAFF_NAV } from '@/constants/navigation'
+import { useAuth } from '@/hooks/useAuth'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { useMessages } from '@/hooks/useMessages'
@@ -15,10 +16,12 @@ import { NavItem } from './NavItem'
 
 function SidebarNav({ collapsed = false, onNavigate, footer }) {
   const { unread } = useMessages()
+  const { user } = useAuth()
   const BADGES = { '/messages': unread }
+  const items = user?.isStaff ? [...MAIN_NAV, ...STAFF_NAV] : MAIN_NAV
   return (
     <nav aria-label="Головна навігація" className={cn('panel flex flex-col gap-1 p-3', collapsed && 'p-2')}>
-      {MAIN_NAV.map((item) => (
+      {items.map((item) => (
         <NavItem
           key={item.to}
           to={item.to}

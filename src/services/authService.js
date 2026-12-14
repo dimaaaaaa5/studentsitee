@@ -53,7 +53,7 @@ export function requireUserId() {
 }
 
 export const PROFILE_COLUMNS =
-  'id, email, first_name, last_name, institute, department, year, specialty, group_code, bio, skills, interests, telegram, phone, contact_email, avatar_tone, avatar_url, role, created_at'
+  'id, email, first_name, last_name, institute, department, year, specialty, group_code, bio, skills, interests, telegram, phone, contact_email, avatar_tone, avatar_url, role, blocked_at, blocked_reason, created_at'
 
 /** Database row → the shape the pages use. */
 export function toProfile(p) {
@@ -82,6 +82,9 @@ export function toProfile(p) {
     avatarTone: p.avatar_tone,
     avatarUrl: p.avatar_url,
     role: p.role,
+    isStaff: p.role === 'moderator' || p.role === 'admin',
+    blockedAt: p.blocked_at ?? null,
+    blockedReason: p.blocked_reason ?? '',
     fullName: `${firstName} ${lastName}`.trim(),
     firstNameVocative: toVocative(firstName),
   }
@@ -90,6 +93,12 @@ export function toProfile(p) {
 async function loadProfile(userId) {
   const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).single()
   if (error) throw new AuthError('profile', 'Не вдалося завантажити профіль. Оновіть сторінку.')
+  if (data.blocked_at) {
+    // Заблокований адміністрацією — не впускаємо.
+    await supabase.auth.signOut()
+    currentUserId = null
+    throw new AuthError('blocked', `Ваш профіль заблоковано адміністрацією.${data.blocked_reason ? ` Причина: ${data.blocked_reason}` : ''}`)
+  }
   currentUserId = data.id
   if (!data.first_name || !data.last_name) return fillFromEmail(data)
   return toProfile(data)

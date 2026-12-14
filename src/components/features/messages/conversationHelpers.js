@@ -8,11 +8,14 @@ export function describeConversation(c, online = new Set()) {
     return { title: c.title, members, isGroup: true, subtitle: `${members.length + 1} учасники${onlineCount ? ` · ${onlineCount} в мережі` : ''}` }
   }
   const s = findStudent(c.participantIds[0])
-  const isOnline = Boolean(s && online.has(s.id))
+  // Співрозмовника видалили з бази — розмова лишилася, але людини вже немає.
+  if (!s) return { title: 'Профіль видалено', members: [], isGroup: false, subtitle: 'користувача видалено', blocked: true }
+  if (s.blockedAt) return { title: s.fullName, student: s, members: [s], isGroup: false, subtitle: 'профіль заблоковано', blocked: true }
+  const isOnline = online.has(s.id)
   return {
-    title: s ? s.fullName : 'Студент',
-    student: s ? { ...s, online: isOnline } : undefined,
-    members: s ? [s] : [],
+    title: s.fullName,
+    student: { ...s, online: isOnline },
+    members: [s],
     isGroup: false,
     subtitle: isOnline ? 'в мережі' : 'не в мережі',
   }

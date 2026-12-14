@@ -6,7 +6,7 @@ import { usePreview } from '@/hooks/usePreview'
 import { getItem } from '@/services/contentService'
 
 // Quick-view dialogs for content types that don't have their own page yet.
-// Announcements, communities and projects open their detail pages instead (see useOpenItem).
+// Announcements and projects open their detail pages instead (see useOpenItem).
 const RENDERERS = {
   event: EventPreview,
 }

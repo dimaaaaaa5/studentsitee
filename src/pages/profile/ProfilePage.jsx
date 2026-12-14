@@ -1,18 +1,12 @@
-import { useMemo } from 'react'
-import { Bookmark, CalendarDays, FolderKanban, Pencil, Sparkles, Users } from 'lucide-react'
+import { Bookmark, CalendarDays, FolderKanban, Pencil, Sparkles } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { ContentWithAside } from '@/components/layout'
 import { ProfileDetails } from '@/components/features/profile/ProfileDetails'
 import { ProfileHeader } from '@/components/features/profile/ProfileHeader'
 import { Button, Card } from '@/components/ui'
-import { AccentListItem } from '@/components/widgets/AccentListItem'
-import { SectionCard } from '@/components/widgets/SectionCard'
 import { useActivity } from '@/hooks/useActivity'
-import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
-import { useOpenItem } from '@/hooks/useOpenItem'
 import { useStore } from '@/hooks/useStore'
-import { getCommunities } from '@/services/communitiesService'
 import { eventsStore } from '@/services/eventsService'
 import { projectsStore } from '@/services/projectsService'
 
@@ -21,18 +15,14 @@ const COMPLETENESS_FIELDS = ['department', 'specialty', 'group', 'bio', 'skills'
 export default function ProfilePage() {
   const { user } = useAuth()
   const { state } = useLocation()
-  const { joinedCommunities, goingEvents, joinedProjects, savedResources } = useActivity()
-  const open = useOpenItem()
+  const { goingEvents, joinedProjects, savedResources } = useActivity()
   const myProjects = useStore(projectsStore).filter((p) => p.ownerId === user.id)
   const myEvents = useStore(eventsStore).filter((e) => e.ownerId === user.id)
 
-  const { data: allCommunities } = useAsync(getCommunities)
-  const communities = useMemo(() => (allCommunities ?? []).filter((c) => joinedCommunities.includes(c.id)), [allCommunities, joinedCommunities])
   const missing = COMPLETENESS_FIELDS.filter((f) => (Array.isArray(user[f]) ? user[f].length === 0 : !user[f]))
   const completeness = Math.round(((COMPLETENESS_FIELDS.length - missing.length) / COMPLETENESS_FIELDS.length) * 100)
 
   const stats = [
-    { icon: Users, label: 'Спільноти', value: joinedCommunities.length, to: '/communities?mine=1' },
     { icon: CalendarDays, label: 'Події', value: goingEvents.length + myEvents.length, to: '/events?mine=1' },
     { icon: FolderKanban, label: 'Проєкти', value: joinedProjects.length + myProjects.length, to: '/projects?mine=1' },
     { icon: Bookmark, label: 'Збережені', value: savedResources.length, to: '/study?saved=1' },
@@ -69,15 +59,6 @@ export default function ProfilePage() {
           ))}
         </ul>
       </Card>
-      {communities.length > 0 && (
-        <SectionCard title="Мої спільноти" to="/communities?mine=1">
-          <ul className="-mx-2 flex flex-col gap-1">
-            {communities.map((c) => (
-              <AccentListItem key={c.id} tone={c.tone} title={c.name} onClick={() => open('community', c.id)} />
-            ))}
-          </ul>
-        </SectionCard>
-      )}
     </>
   )
 

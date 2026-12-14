@@ -4,24 +4,23 @@ import {
   NotebookPen,
   Award,
   BookOpen,
-  Bot,
   Briefcase,
   CalendarDays,
   Code2,
-  Cpu,
   GraduationCap,
   Home,
   Landmark,
-  Languages,
   Laptop,
   Mic,
   Newspaper,
-  Palette,
   PartyPopper,
   PenTool,
   Presentation,
-  Rocket,
   Trophy,
+  Music,
+  Gamepad2,
+  Palette,
+  Sparkles,
 } from 'lucide-react'
 
 // Announcement categories. The first six come from slide 3; tutoring and university news
@@ -49,16 +48,6 @@ export const EVENT_TYPES = {
   deadline: { label: 'Дедлайн', tone: 'amber', icon: AlarmClock },
 }
 
-export const COMMUNITY_CATEGORIES = {
-  code: { label: 'Програмування', icon: Code2 },
-  tech: { label: 'Технології', icon: Cpu },
-  ai: { label: 'Штучний інтелект', icon: Bot },
-  business: { label: 'Стартапи', icon: Rocket },
-  design: { label: 'Дизайн', icon: Palette },
-  sport: { label: 'Спорт', icon: Trophy },
-  languages: { label: 'Мови', icon: Languages },
-}
-
 /** { value, label } options for chip groups / selects, with an "all" option first. */
 export const toOptions = (map, allLabel = 'Усі') => [
   { value: 'all', label: allLabel },
@@ -83,4 +72,14 @@ export const SUBJECTS = {
   electrical: { label: 'Електротехніка' },
   english: { label: 'Англійська мова' },
   economics: { label: 'Економіка' },
+}
+
+// Студ-дошка: оголошення студентів.
+export const BOARD_CATEGORIES = {
+  sport: { label: 'Спорт', tone: 'green', icon: Trophy },
+  music: { label: 'Музика та вокал', short: 'Музика', tone: 'pink', icon: Music },
+  study: { label: 'Навчання', tone: 'primary', icon: GraduationCap },
+  games: { label: 'Ігри', tone: 'violet', icon: Gamepad2 },
+  hobby: { label: 'Хобі', tone: 'amber', icon: Palette },
+  other: { label: 'Інше', tone: 'cyan', icon: Sparkles },
 }

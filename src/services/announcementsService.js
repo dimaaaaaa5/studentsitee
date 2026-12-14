@@ -18,7 +18,6 @@ export const AUTHOR_TYPES = [
   { value: 'all', label: 'Усі автори' },
   { value: 'official', label: 'Офіційні джерела' },
   { value: 'company', label: 'Компанії' },
-  { value: 'student', label: 'Студенти' },
 ]
 
 // Лічильник переглядів у базі вже містить перегляд поточного студента. Сторінки додають
@@ -41,6 +40,7 @@ const fromRow = (a, viewed) => ({
   pinned: a.pinned,
   views: Math.max(0, a.views - (viewed.has(a.id) ? 1 : 0)),
   publishedAt: a.published_at,
+  ownerId: a.created_by ?? undefined,
 })
 
 async function list(query) {
@@ -59,6 +59,36 @@ export async function getAnnouncement(id) {
   if (!item) throw new Error('not-found')
   return item
 }
+
+/** Staff (moderator / admin) publish announcements about the university. The database checks the role. */
+export async function createAnnouncement(input) {
+  const row = await run(
+    supabase
+      .from('announcements')
+      .insert({
+        category: input.category,
+        title: input.title.trim(),
+        excerpt: input.excerpt.trim(),
+        body: input.body
+          .split(/\n{2,}/)
+          .map((p) => p.trim())
+          .filter(Boolean),
+        location: input.location.trim() || null,
+        contact: input.contact.trim() || null,
+        deadline: input.deadline ? new Date(`${input.deadline}T23:59`).toISOString() : null,
+        author_name: input.authorName.trim(),
+        author_role: input.authorRole.trim(),
+        author_type: input.authorType,
+        pinned: input.pinned,
+      })
+      .select('id')
+      .single(),
+  )
+  return row.id
+}
+
+/** Staff only (the database checks the role). */
+export const deleteAnnouncement = (id) => run(supabase.from('announcements').delete().eq('id', id))
 
 /** Same-category announcements, newest first. */
 export const getRelatedAnnouncements = (item, limit = 3) =>

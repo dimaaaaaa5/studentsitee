@@ -48,7 +48,14 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
         empty={<EmptyState compact icon={MessageSquareText} title="Почніть розмову" description={`Напишіть перше повідомлення для ${info.title}.`} />}
       />
 
-      <ChatComposer key={c.id} autoFocus allowFiles onSend={(text, file) => sendMessage(store, c.id, text, file)} />
+      <ChatComposer
+        key={c.id}
+        autoFocus
+        allowFiles
+        disabled={info.blocked}
+        disabledText={`${info.title}: ${info.subtitle} — надсилати повідомлення не можна.`}
+        onSend={(text, file) => sendMessage(store, c.id, text, file)}
+      />
     </div>
   )
 }
