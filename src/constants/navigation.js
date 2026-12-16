@@ -3,6 +3,7 @@ import {
   CalendarDays,
   FolderKanban,
   House,
+  Inbox,
   Megaphone,
   Menu,
   MessageSquare,
@@ -23,7 +24,10 @@ export const MAIN_NAV = [
 ]
 
 /** Shown only to moderators and admins. */
-export const STAFF_NAV = [{ to: '/admin/blacklist', label: 'Чорний список', icon: ShieldBan }]
+export const STAFF_NAV = [
+  { to: '/admin/blacklist', label: 'Чорний список', icon: ShieldBan },
+  { to: '/admin/feedback', label: 'Відгуки', icon: Inbox },
+]
 
 const nav = (to) => MAIN_NAV.find((n) => n.to === to)
 

@@ -38,6 +38,7 @@ export const router = createBrowserRouter([
               { path: 'announcements/:id', handle: { title: 'Оголошення' }, lazy: page(() => import('@/pages/announcements/AnnouncementDetailPage')) },
               { path: 'board', handle: { title: 'Студ-дошка' }, lazy: page(() => import('@/pages/board/BoardPage')) },
               { path: 'admin/blacklist', handle: { title: 'Чорний список' }, lazy: page(() => import('@/pages/admin/BlacklistPage')) },
+              { path: 'admin/feedback', handle: { title: 'Відгуки спільноти' }, lazy: page(() => import('@/pages/admin/FeedbackPage')) },
               { path: 'messages', handle: { title: 'Повідомлення' }, lazy: page(() => import('@/pages/messages/MessagesPage')) },
               { path: 'messages/:conversationId', handle: { title: 'Повідомлення' }, lazy: page(() => import('@/pages/messages/MessagesPage')) },
               { path: 'study', handle: { title: 'Навчання' }, lazy: page(() => import('@/pages/study/StudyPage')) },
