@@ -83,6 +83,7 @@ export function toProfile(p) {
     avatarUrl: p.avatar_url,
     role: p.role,
     isStaff: p.role === 'moderator' || p.role === 'admin',
+    isAdmin: p.role === 'admin',
     blockedAt: p.blocked_at ?? null,
     blockedReason: p.blocked_reason ?? '',
     fullName: `${firstName} ${lastName}`.trim(),

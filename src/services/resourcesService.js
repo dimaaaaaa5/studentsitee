@@ -51,6 +51,48 @@ export async function getRelatedResources(item, limit = 4) {
   return [...all.filter((r) => r.subject === item.subject), ...all.filter((r) => r.subject !== item.subject && r.type === item.type)].slice(0, limit)
 }
 
+export async function createResource(input) {
+  let filePath
+
+  if (input.file) {
+    if (input.file.type !== 'application/pdf') throw new Error('Дозволено завантажувати лише PDF-файли.')
+    if (input.file.size > 50 * 1024 * 1024) throw new Error('Розмір PDF-файлу не може перевищувати 50 МБ.')
+
+    filePath = `library/${crypto.randomUUID()}.pdf`
+    const { error: uploadError } = await supabase.storage
+      .from('resources')
+      .upload(filePath, input.file, { contentType: 'application/pdf', upsert: false })
+    if (uploadError) throw new Error('Не вдалося завантажити файл.')
+  }
+
+  const payload = {
+    type: input.type,
+    title: input.title.trim(),
+    subject: input.subject,
+    course: input.course ? Number(input.course) : null,
+    author: input.author.trim(),
+    author_info: input.authorInfo.trim(),
+    description: input.description.trim(),
+    toc: input.toc.map((item) => item.trim()).filter(Boolean),
+    pages: input.pages ? Number(input.pages) : null,
+    format: input.format.trim() || null,
+    level: input.level.trim() || null,
+    url: input.url.trim() || null,
+    file_path: filePath ?? null,
+    copies_total: input.type === 'textbook' && input.copiesTotal ? Number(input.copiesTotal) : null,
+    copies_available: input.type === 'textbook' && input.copiesAvailable ? Number(input.copiesAvailable) : null,
+    shelf: input.shelf.trim() || null,
+  }
+
+  try {
+    const row = await run(supabase.from('resources').insert(payload).select('*').single())
+    return fromRow(row)
+  } catch (error) {
+    if (filePath) await supabase.storage.from('resources').remove([filePath])
+    throw error
+  }
+}
+
 const popularity = (r) => r.downloads ?? (r.copies ? r.copies.total * 100 : 1500)
 
 export function filterResources(list, { q = '', type = 'all', subject = 'all', course = 'all', sort = 'popular', onlySaved = false, savedIds = [] }) {
