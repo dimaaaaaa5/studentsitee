@@ -3,9 +3,11 @@ import {
   CalendarDays,
   FolderKanban,
   House,
+  Inbox,
   Megaphone,
   Menu,
   MessageSquare,
+  MessageSquareHeart,
   ShieldBan,
   StickyNote,
 } from 'lucide-react'
@@ -18,10 +20,14 @@ export const MAIN_NAV = [
   { to: '/study', label: 'Навчання', icon: BookOpen },
   { to: '/projects', label: 'Проєкти', icon: FolderKanban },
   { to: '/events', label: 'Події', icon: CalendarDays },
+  { to: '/feedback', label: 'Відгуки', icon: MessageSquareHeart },
 ]
 
 /** Shown only to moderators and admins. */
-export const STAFF_NAV = [{ to: '/admin/blacklist', label: 'Чорний список', icon: ShieldBan }]
+export const STAFF_NAV = [
+  { to: '/admin/blacklist', label: 'Чорний список', icon: ShieldBan },
+  { to: '/admin/feedback', label: 'Відгуки', icon: Inbox },
+]
 
 const nav = (to) => MAIN_NAV.find((n) => n.to === to)
 
