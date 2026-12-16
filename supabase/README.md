@@ -1,22 +1,24 @@
 # База даних (Supabase)
 
-Схема бази для LP Community: `migrations/20261207000000_initial_schema.sql`.
+Схема бази для LP Community — файли в `migrations/`, їх виконують по черзі (за датою в назві).
 
 ## Як запустити
 
 1. Створіть проєкт на [supabase.com](https://supabase.com).
-2. Відкрийте **SQL Editor**, вставте весь файл міграції й натисніть **Run**.
-   Файл розрахований на один запуск у порожньому проєкті.
+2. Відкрийте **SQL Editor** і по черзі виконайте кожен файл із `migrations/` (вставити весь файл → **Run**).
+   Кожен файл розрахований на один запуск.
 3. У **Project Settings → API** скопіюйте `Project URL` і `anon public` key у файл `.env.local`
    у корені сайту (шаблон — `.env.example`). Цей файл не потрапляє на GitHub.
    Ключ `service_role` у сайт **не додавати ніколи**.
-4. Призначте себе адміном (SQL Editor), щоб публікувати оголошення, спільноти, розклад і корпуси:
+4. Призначте себе адміном (SQL Editor), щоб публікувати оголошення, матеріали, розклад і вести чорний список:
    ```sql
    update public.profiles set role = 'admin' where email = 'ваша.пошта@lpnu.ua';
    ```
-5. У **Authentication → Email Templates** додайте в лист `{{ .Token }}` — тоді студент отримає
-   6-значний код, як на сайті. Для справжніх студентів підключіть власний SMTP
-   (Authentication → SMTP Settings), бо вбудована пошта Supabase лише для тестів.
+5. Листи з кодом:
+   - **Authentication → Emails → SMTP Settings** — власний SMTP (наприклад, Brevo: `smtp-relay.brevo.com`, порт `587`);
+     вбудована пошта Supabase надсилає лише учасникам команди;
+   - **Templates** «Confirm sign up» і «Magic link or OTP» — у тексті листа `{{ .Token }}`;
+   - **Sign In / Providers → Email** — `Email OTP length` = **6** (сайт чекає 6 цифр).
 
 ## Що в схемі
 

@@ -69,7 +69,7 @@ function latinToUkrainian(word) {
 }
 
 /**
- * Ім'я та прізвище з корпоративної пошти: «mykola.kravets.ir.2026@lpnu.ua» → Микола Кравець.
+ * Ім'я та прізвище з корпоративної пошти: «ivan.petrenko.kn.2025@lpnu.ua» → Іван Петренко.
  * Транслітерація приблизна — студент може виправити ім'я в профілі.
  */
 export function nameFromEmail(email = '') {

@@ -1,8 +1,11 @@
 # LP Community
 
-Студентська платформа спільноти НУ «Львівська політехніка».
+Студентська спільнота: оголошення, студ-дошка, повідомлення, проєкти, події та навчальні матеріали.
+Реєстрація — з корпоративною поштою `@lpnu.ua` і кодом підтвердження на пошту.
 
-**Stack:** React 19 · Vite · JavaScript · Tailwind CSS v4 · React Router · Lucide React
+**Stack:** React 19 · Vite · Tailwind CSS v4 · React Router · Supabase (PostgreSQL, Auth, Realtime, Storage)
+
+## Запуск
 
 ```bash
 npm install
@@ -11,49 +14,45 @@ npm run build
 npm run lint
 ```
 
-Sign in with the demo account **dmytro.andrushkov@lpnu.ua / demo12345** (or the "Увійти як демо-студент"
-button), or register any `…@lpnu.ua` address. The design system showcase is at `/ui-kit`.
+Перед першим запуском створіть у корені файл `.env.local` за зразком `.env.example`
+і впишіть адресу та ключ `anon / publishable` свого проєкту Supabase
+(Project Settings → API Keys). Файл `.env.local` на GitHub не потрапляє.
+Секретний ключ `service_role` / `sb_secret_…` у сайт не додавати ніколи.
 
-## ⚠️ Authentication is a local demo
+## База даних
 
-There is no backend. Accounts, sessions, messages and everything you create are stored in
-**this browser's localStorage**. Passwords are kept as salted SHA-256 hashes only to avoid plain
-text — this is *not* security. No e-mail is sent: verification and password-reset codes are shown
-on screen. Message partners and anonymous chat partners are simulated. Do not use real passwords.
+Схема й правила доступу (RLS) — у `supabase/migrations/`. Як розгорнути базу, призначити адміна
+й налаштувати листи з кодом — у `supabase/README.md`.
 
-See `src/services/README.md` for what each service would become with a real API.
+Листи з кодом підтвердження Supabase надсилає через власний SMTP (налаштовується в панелі
+Supabase → Authentication → Emails), у коді немає жодних поштових ключів.
 
-## Structure
+## Структура
 
 ```
 src/
-  components/ui/        Design-system primitives: Button, IconButton, Input, PasswordInput, Textarea,
-                        Select/Dropdown, Checkbox, RadioGroup, TagInput, OtpInput, Stepper, Card,
-                        Badge, Chip, Avatar, Modal, ConfirmDialog, Skeleton/Spinner, EmptyState
-  components/layout/    Header, Sidebar (+ drawer), BottomNav, GlobalSearch, menus, PageHeader,
-                        ContentWithAside, BackLink, RouteTitle, NavigationProgress
-  components/widgets/   Reusable composites (SectionCard, ResultsGrid, SearchField, MiniCalendar,
-                        CoverArt, AnonymousChatWidget, DemoNotice, ToneSwatchPicker, …)
-  components/features/  Feature components per domain (announcements, communities, projects,
-                        events, study, market, messages, anonymous, chat, profile, auth, dashboard)
-  pages/                One folder per route (lazy-loaded)
-  layouts/ router/      App/Auth shells, route table with titles, protected/guest routes
-  context/ hooks/       Auth, Theme, UI, Notifications, Activity providers and hooks
-  services/             All data access (mock API + localStorage) — see services/README.md
-  data/ constants/      Mock data, categories, university directory, tones
-  utils/ styles/        Formatting, dates, class merging; design tokens (index.css)
+  components/ui/        Базові компоненти: Button, Input, Select, Modal, Avatar, Badge, …
+  components/layout/    Шапка, бічне меню, нижня панель, пошук, PageHeader
+  components/widgets/   Повторно використовувані блоки (SectionCard, SearchField, MiniCalendar, …)
+  components/features/  Компоненти розділів (announcements, projects, events, study, messages, chat,
+                        profile, auth, dashboard, admin)
+  pages/                Одна папка на сторінку (ліниве завантаження)
+  layouts/ router/      Каркаси сторінок, маршрути, захищені та гостьові маршрути
+  context/ hooks/       Auth, Theme, UI, Notifications, Activity та хуки
+  services/             Увесь доступ до даних (Supabase) — див. services/README.md
+  lib/                  Клієнт Supabase
+  constants/ utils/     Категорії, довідники, форматування, дати
+  styles/               Дизайн-токени (index.css)
 ```
 
-## Quality checks
+Сторінки беруть дані лише через `src/services`, тому заміна джерела даних не зачіпає інтерфейс.
+
+## Перевірки
 
 ```bash
-npm run lint    # oxlint with browser env, no-undef, React hooks and jsx-a11y rules (.oxlintrc.json)
+npm run lint    # oxlint (браузерне середовище, React hooks, jsx-a11y)
 npm run build
 ```
 
-There is no automated test suite in the repository yet; the final review was done with
-browser-driven checks (see `docs/FINAL_REPORT.md`).
-
-Theme tokens live in `src/styles/index.css` as `--lp-*` variables for `data-theme="dark"`
-(default) and `"light"`, exposed to Tailwind as `bg-surface`, `text-muted`, `border-line`,
-`rounded-card`, `shadow-card`, `w-sidebar`, `h-header`, etc.
+Теми задаються змінними `--lp-*` у `src/styles/index.css` для `data-theme="dark"` (за замовчуванням)
+та `"light"` і доступні в Tailwind як `bg-surface`, `text-muted`, `border-line` тощо.
