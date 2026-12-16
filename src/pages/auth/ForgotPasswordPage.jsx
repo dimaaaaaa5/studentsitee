@@ -28,9 +28,14 @@ export default function ForgotPasswordPage() {
     setLoading(true)
     setError('')
     // Відповідь однакова, чи існує акаунт, — щоб не розкривати, які пошти зареєстровані.
-    await requestCode({ email, purpose: 'reset' })
-    setLoading(false)
-    setStep(1)
+    try {
+      await requestCode({ email, purpose: 'reset' })
+      setStep(1)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
   }
 
   const savePassword = async (e) => {
