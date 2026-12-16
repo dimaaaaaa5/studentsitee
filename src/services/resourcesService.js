@@ -1,6 +1,7 @@
 import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
 import { supabase } from '@/lib/supabase'
 import { run } from './api'
+import { getUserId } from './authService'
 
 export const RESOURCE_SORTS = [
   { value: 'popular', label: 'Популярні' },
@@ -34,6 +35,9 @@ const fromRow = (r) => ({
   copies: r.type === 'textbook' || r.copies_total != null ? { total: r.copies_total ?? 0, available: r.copies_available ?? 0 } : undefined,
   shelf: r.shelf ?? undefined,
   updatedAt: r.updated_at,
+  // public — для всіх (додає адміністрація), private — особистий матеріал автора.
+  visibility: r.visibility ?? 'public',
+  ownerId: r.created_by ?? undefined,
 })
 
 const table = () => supabase.from('resources').select('*')
@@ -47,50 +51,74 @@ export async function getResource(id) {
 }
 
 export async function getRelatedResources(item, limit = 4) {
-  const all = (await getResources()).filter((r) => r.id !== item.id)
+  const all = (await getResources()).filter((r) => r.id !== item.id && r.visibility === 'public')
   return [...all.filter((r) => r.subject === item.subject), ...all.filter((r) => r.subject !== item.subject && r.type === item.type)].slice(0, limit)
 }
 
-export async function createResource(input) {
-  let filePath
+// ---------- додавання й видалення ----------
 
-  if (input.file) {
-    if (input.file.type !== 'application/pdf') throw new Error('Дозволено завантажувати лише PDF-файли.')
-    if (input.file.size > 50 * 1024 * 1024) throw new Error('Розмір PDF-файлу не може перевищувати 50 МБ.')
+const FILES = 'resources'
+export const MAX_FILE_MB = 50
+export const ACCEPTED_FILES = '.pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png'
 
-    filePath = `library/${crypto.randomUUID()}.pdf`
-    const { error: uploadError } = await supabase.storage
-      .from('resources')
-      .upload(filePath, input.file, { contentType: 'application/pdf', upsert: false })
-    if (uploadError) throw new Error('Не вдалося завантажити файл.')
+/**
+ * Adds a material. Students can only add private ones (for themselves);
+ * staff can also add public ones (for everyone). The database checks the role.
+ */
+export async function createResource(input, file) {
+  const me = getUserId()
+  let filePath = null
+  if (file) {
+    if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Error(`Файл більший за ${MAX_FILE_MB} МБ.`)
+    const ext = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '')
+    filePath = `${input.visibility === 'public' ? 'public' : me}/${crypto.randomUUID()}.${ext}`
+    const { error } = await supabase.storage.from(FILES).upload(filePath, file, { contentType: file.type || undefined })
+    if (error) throw new Error('Не вдалося завантажити файл. Підходять PDF, Word, PowerPoint, TXT, JPG і PNG.')
   }
-
-  const payload = {
-    type: input.type,
-    title: input.title.trim(),
-    subject: input.subject,
-    course: input.course ? Number(input.course) : null,
-    author: input.author.trim(),
-    author_info: input.authorInfo.trim(),
-    description: input.description.trim(),
-    toc: input.toc.map((item) => item.trim()).filter(Boolean),
-    pages: input.pages ? Number(input.pages) : null,
-    format: input.format.trim() || null,
-    level: input.level.trim() || null,
-    url: input.url.trim() || null,
-    file_path: filePath ?? null,
-    copies_total: input.type === 'textbook' && input.copiesTotal ? Number(input.copiesTotal) : null,
-    copies_available: input.type === 'textbook' && input.copiesAvailable ? Number(input.copiesAvailable) : null,
-    shelf: input.shelf.trim() || null,
-  }
-
   try {
-    const row = await run(supabase.from('resources').insert(payload).select('*').single())
-    return fromRow(row)
-  } catch (error) {
-    if (filePath) await supabase.storage.from('resources').remove([filePath])
-    throw error
+    const row = await run(
+      supabase
+        .from('resources')
+        .insert({
+          type: input.type,
+          title: input.title.trim(),
+          subject: input.subject,
+          course: Number(input.course),
+          author: input.author.trim(),
+          author_info: input.authorInfo.trim(),
+          description: input.description.trim(),
+          toc: input.toc
+            .split('\n')
+            .map((t) => t.trim())
+            .filter(Boolean),
+          url: input.url.trim() || null,
+          format: input.format?.trim() || (file ? file.name.split('.').pop().toUpperCase() : input.url.trim() ? 'Онлайн' : null),
+          pages: Number(input.pages) > 0 ? Number(input.pages) : null,
+          level: input.level?.trim() || null,
+          file_path: filePath,
+          visibility: input.visibility,
+          ...(input.type === 'textbook' && {
+            copies_total: Number(input.copiesTotal) || 0,
+            copies_available: Math.min(Number(input.copiesAvailable) || 0, Number(input.copiesTotal) || 0),
+            shelf: input.shelf.trim() || null,
+            format: input.format?.trim() || 'Друковане видання',
+          }),
+        })
+        .select('id')
+        .single(),
+    )
+    return row.id
+  } catch (err) {
+    if (filePath) await supabase.storage.from(FILES).remove([filePath])
+    throw err
   }
+}
+
+/** Private: only the author; public: only staff (the database checks it). */
+export async function deleteResource(r) {
+  const deleted = await run(supabase.from('resources').delete().eq('id', r.id).select('id'))
+  if (!deleted.length) throw new Error('Видалити цей матеріал можна лише адміністрації.')
+  if (r.filePath) await supabase.storage.from(FILES).remove([r.filePath])
 }
 
 const popularity = (r) => r.downloads ?? (r.copies ? r.copies.total * 100 : 1500)
@@ -127,9 +155,10 @@ const toFileName = (title) =>
  * a Markdown outline generated from the resource data.
  */
 export async function downloadOutline(r) {
-  // Якщо персонал завантажив PDF у сховище — віддаємо справжній файл.
+  // Якщо до матеріалу завантажено файл — віддаємо справжній файл.
   if (r.filePath) {
-    const { data, error } = await supabase.storage.from('resources').createSignedUrl(r.filePath, 60, { download: `${toFileName(r.title)}.pdf` })
+    const ext = r.filePath.split('.').pop()
+    const { data, error } = await supabase.storage.from(FILES).createSignedUrl(r.filePath, 60, { download: `${toFileName(r.title) || 'material'}.${ext}` })
     if (!error) {
       window.location.assign(data.signedUrl)
       return

@@ -1,8 +1,9 @@
-import { BookOpen, Bookmark, BookmarkCheck, CalendarDays, Download, ExternalLink, FileText, GraduationCap, Layers, MapPin, Star, UserRound } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { BookOpen, Bookmark, BookmarkCheck, CalendarDays, Download, ExternalLink, FileText, GraduationCap, Layers, Lock, MapPin, Star, Trash2, UserRound } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BackLink, ContentWithAside } from '@/components/layout'
 import { ResourceAvailability } from '@/components/features/study/ResourceAvailability'
-import { Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Skeleton } from '@/components/ui'
 import { AccentListItem } from '@/components/widgets/AccentListItem'
 import { MetaList } from '@/components/widgets/MetaList'
 import { SectionCard } from '@/components/widgets/SectionCard'
@@ -10,9 +11,10 @@ import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
 import { tone as getTone } from '@/constants/theme'
 import { useActivity } from '@/hooks/useActivity'
 import { useAsync } from '@/hooks/useAsync'
+import { useAuth } from '@/hooks/useAuth'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useOpenItem } from '@/hooks/useOpenItem'
-import { downloadOutline, getRelatedResources, getResource } from '@/services/resourcesService'
+import { deleteResource, downloadOutline, getRelatedResources, getResource } from '@/services/resourcesService'
 import { cn } from '@/utils/cn'
 import { formatDayMonth } from '@/utils/date'
 import { formatCount } from '@/utils/format'
@@ -21,7 +23,8 @@ import { formatCount } from '@/utils/format'
 function PrimaryAction({ resource: r }) {
   const { isReserved, toggleReserved } = useActivity()
 
-  if (r.type === 'programming') {
+  if (r.type === 'programming' || (r.url && !r.filePath)) {
+    if (!r.url) return null
     return (
       <Button as="a" href={r.url} target="_blank" rel="noopener noreferrer" rightIcon={ExternalLink}>
         Відкрити ресурс
@@ -43,9 +46,43 @@ function PrimaryAction({ resource: r }) {
   return (
     <div className="flex flex-col gap-1.5">
       <Button leftIcon={Download} onClick={() => downloadOutline(r)}>
-        Завантажити зміст (.md)
+        {r.filePath ? 'Завантажити файл' : 'Завантажити зміст (.md)'}
       </Button>
     </div>
+  )
+}
+
+/** Private materials — the author; public ones — staff only. */
+function DeleteResource({ resource: r }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+  return (
+    <>
+      <Button variant="ghost" leftIcon={Trash2} onClick={() => setOpen(true)} className="text-danger-fg hover:bg-danger/10 hover:text-danger-fg">
+        Видалити
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={async () => {
+          try {
+            await deleteResource(r)
+            navigate('/study', { replace: true })
+          } catch (err) {
+            setError(err.message)
+          }
+        }}
+        title="Видалити матеріал?"
+        description={r.visibility === 'public' ? `«${r.title}» зникне в усіх студентів.` : `«${r.title}» буде видалено разом із файлом.`}
+      >
+        {error && (
+          <p role="alert" className="text-sm text-danger-fg">
+            {error}
+          </p>
+        )}
+      </ConfirmDialog>
+    </>
   )
 }
 
@@ -72,6 +109,7 @@ export default function ResourceDetailPage() {
   const { id } = useParams()
   const { data: r, loading, error } = useAsync(() => getResource(id), id)
   const { isSaved, toggleSavedResource, isReserved } = useActivity()
+  const { user } = useAuth()
   useDocumentTitle(r?.title)
 
   if (loading) {
@@ -104,6 +142,7 @@ export default function ResourceDetailPage() {
   const type = RESOURCE_TYPES[r.type]
   const Icon = type.icon
   const saved = isSaved(r.id)
+  const canDelete = r.visibility === 'private' ? r.ownerId === user.id : user.isStaff
 
   const aside = (
     <>
@@ -111,9 +150,9 @@ export default function ResourceDetailPage() {
         <h2 className="mb-3 text-heading">Деталі</h2>
         <MetaList
           items={[
-            { icon: UserRound, label: `${r.author} — ${r.authorInfo}` },
+            (r.author || r.authorInfo) && { icon: UserRound, label: [r.author, r.authorInfo].filter(Boolean).join(' — ') },
             { icon: GraduationCap, label: `${SUBJECTS[r.subject].label}, ${r.course} курс` },
-            { icon: FileText, label: r.pages ? `${r.format}, ${r.pages} с.` : r.format },
+            r.format && { icon: FileText, label: r.pages ? `${r.format}, ${r.pages} с.` : r.format },
             r.level && { icon: Layers, label: `Рівень: ${r.level}` },
             r.shelf && { icon: MapPin, label: r.shelf },
             r.downloads && { icon: Download, label: `${formatCount(r.downloads)} завантажень` },
@@ -141,21 +180,27 @@ export default function ResourceDetailPage() {
                   <Badge tone={type.tone}>{type.single}</Badge>
                   <Badge variant="outline">{SUBJECTS[r.subject].label}</Badge>
                   <Badge variant="outline">{r.course} курс</Badge>
-                  <span className="flex items-center gap-1 text-sm font-semibold text-amber-fg">
-                    <Star className="size-4 fill-current" aria-hidden />
-                    {r.rating.toFixed(1)}
-                  </span>
+                  {r.visibility === 'private' && (
+                    <Badge variant="outline" icon={Lock}>
+                      Лише для вас
+                    </Badge>
+                  )}
+                  {r.rating > 0 && (
+                    <span className="flex items-center gap-1 text-sm font-semibold text-amber-fg">
+                      <Star className="size-4 fill-current" aria-hidden />
+                      {r.rating.toFixed(1)}
+                    </span>
+                  )}
                 </div>
                 <h1 className="mt-3 text-title">{r.title}</h1>
-                <p className="mt-1.5 text-muted">
-                  {r.author} · {r.authorInfo}
-                </p>
+                {(r.author || r.authorInfo) && <p className="mt-1.5 text-muted">{[r.author, r.authorInfo].filter(Boolean).join(' · ')}</p>}
                 <ResourceAvailability resource={r} reserved={isReserved(r.id)} className="mt-3 text-sm" />
                 <div className="mt-5 flex flex-wrap items-start gap-2">
                   <PrimaryAction resource={r} />
                   <Button variant="secondary" leftIcon={saved ? BookmarkCheck : Bookmark} onClick={() => toggleSavedResource(r.id)} aria-pressed={saved}>
                     {saved ? 'Збережено' : 'Зберегти'}
                   </Button>
+                  {canDelete && <DeleteResource resource={r} />}
                 </div>
               </div>
             </div>
@@ -163,8 +208,8 @@ export default function ResourceDetailPage() {
 
           <Card as="section" aria-label="Опис" className="p-6 sm:p-8">
             <h2 className="mb-3 text-heading">Опис</h2>
-            <p className="leading-relaxed text-fg/90">{r.description}</p>
-            <h2 className="mt-6 mb-3 text-heading">Зміст</h2>
+            <p className="leading-relaxed whitespace-pre-line text-fg/90">{r.description || 'Опису немає.'}</p>
+            {r.toc.length > 0 && <h2 className="mt-6 mb-3 text-heading">Зміст</h2>}
             <ol className="flex flex-col gap-2">
               {r.toc.map((item, i) => (
                 <li key={item} className="flex items-start gap-3 rounded-control bg-field/40 px-4 py-2.5">

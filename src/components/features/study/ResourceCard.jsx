@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react'
+import { Lock, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '@/components/ui'
 import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
@@ -21,9 +21,16 @@ export function ResourceCard({ resource: r, linkState }) {
           <Icon className="size-6 transition-transform duration-300 group-hover:scale-110" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <Badge tone={type.tone} size="sm">
-            {type.single}
-          </Badge>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge tone={type.tone} size="sm">
+              {type.single}
+            </Badge>
+            {r.visibility === 'private' && (
+              <Badge variant="outline" size="sm" icon={Lock}>
+                Лише для вас
+              </Badge>
+            )}
+          </span>
           <h3 className="mt-1.5 leading-snug font-bold transition-colors group-hover:text-link">
             <Link to={`/study/${r.id}`} state={linkState} className="after:absolute after:inset-0 after:content-['']">
               {r.title}
@@ -32,17 +39,19 @@ export function ResourceCard({ resource: r, linkState }) {
         </div>
         <SaveButton resourceId={r.id} className="relative z-10 -mt-1 -mr-2" />
       </div>
-      <p className="mt-2 truncate text-sm text-muted">{r.author}</p>
+      {r.author && <p className="mt-2 truncate text-sm text-muted">{r.author}</p>}
       <p className="mt-0.5 text-sm text-subtle">
         {SUBJECTS[r.subject].label} · {r.course} курс
       </p>
       <div className="mt-auto flex items-center justify-between gap-2 pt-4">
         <ResourceAvailability resource={r} reserved={isReserved(r.id)} />
-        <span className="flex items-center gap-1 text-sm font-semibold text-amber-fg">
-          <span className="sr-only">Рейтинг</span>
-          <Star className="size-3.5 fill-current" aria-hidden />
-          {r.rating.toFixed(1)}
-        </span>
+        {r.rating > 0 && (
+          <span className="flex items-center gap-1 text-sm font-semibold text-amber-fg">
+            <span className="sr-only">Рейтинг</span>
+            <Star className="size-3.5 fill-current" aria-hidden />
+            {r.rating.toFixed(1)}
+          </span>
+        )}
       </div>
     </Card>
   )

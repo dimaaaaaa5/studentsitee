@@ -41,6 +41,7 @@ export const router = createBrowserRouter([
               { path: 'messages', handle: { title: 'Повідомлення' }, lazy: page(() => import('@/pages/messages/MessagesPage')) },
               { path: 'messages/:conversationId', handle: { title: 'Повідомлення' }, lazy: page(() => import('@/pages/messages/MessagesPage')) },
               { path: 'study', handle: { title: 'Навчання' }, lazy: page(() => import('@/pages/study/StudyPage')) },
+              { path: 'study/new', handle: { title: 'Новий матеріал' }, lazy: page(() => import('@/pages/study/CreateResourcePage')) },
               { path: 'study/:id', handle: { title: 'Навчання' }, lazy: page(() => import('@/pages/study/ResourceDetailPage')) },
               { path: 'projects', handle: { title: 'Проєкти' }, lazy: page(() => import('@/pages/projects/ProjectsPage')) },
               { path: 'projects/new', handle: { title: 'Новий проєкт' }, lazy: page(() => import('@/pages/projects/CreateProjectPage')) },

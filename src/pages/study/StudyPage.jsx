@@ -1,8 +1,8 @@
-import { useDeferredValue, useMemo, useState } from 'react'
-import { BookOpen, Plus } from 'lucide-react'
+import { useDeferredValue, useMemo } from 'react'
+import { BookOpen, Lock, Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/layout'
 import { ResourceCard } from '@/components/features/study/ResourceCard'
-import { CreateResourceModal } from '@/components/features/study/CreateResourceModal'
 import { Button, Chip, ChipGroup, EmptyState, Select, Skeleton } from '@/components/ui'
 import { ResultsSummary } from '@/components/widgets/ResultsSummary'
 import { ResultsGrid } from '@/components/widgets/ResultsGrid'
@@ -10,47 +10,48 @@ import { SearchField } from '@/components/widgets/SearchField'
 import { RESOURCE_TYPES, SUBJECTS, toOptions } from '@/constants/categories'
 import { useActivity } from '@/hooks/useActivity'
 import { useAsync } from '@/hooks/useAsync'
-import { useAuth } from '@/hooks/useAuth'
 import { useQueryState, useResetQuery } from '@/hooks/useQueryState'
 import { useReturnState } from '@/hooks/useReturnState'
 import { COURSE_OPTIONS, filterResources, getResources, RESOURCE_SORTS } from '@/services/resourcesService'
 
 const SUBJECT_OPTIONS = toOptions(SUBJECTS, 'Усі предмети')
-const FILTER_KEYS = ['q', 'type', 'subject', 'course', 'sort', 'saved']
+const FILTER_KEYS = ['q', 'type', 'subject', 'course', 'sort', 'saved', 'mine']
 
 /** Навчання та бібліотека: notes, textbooks, methodicals and programming resources. */
 export default function StudyPage() {
-  const { user } = useAuth()
-  const [createOpen, setCreateOpen] = useState(false)
-  const [resourcesVersion, setResourcesVersion] = useState(0)
   const [q, setQ] = useQueryState('q')
   const [type, setType] = useQueryState('type', 'all')
   const [subject, setSubject] = useQueryState('subject', 'all')
   const [course, setCourse] = useQueryState('course', 'all')
   const [sort, setSort] = useQueryState('sort', 'popular')
   const [saved, setSaved] = useQueryState('saved')
+  const [mine, setMine] = useQueryState('mine')
   const resetFilters = useResetQuery(FILTER_KEYS)
 
-  const { data, loading } = useAsync(getResources, resourcesVersion)
+  const { data, loading } = useAsync(getResources)
   const { savedResources } = useActivity()
   const deferredQ = useDeferredValue(q)
   const returnState = useReturnState()
 
+  // «Мої матеріали» — лише особисті (видимі тільки мені).
+  const visible = useMemo(() => (data ? (mine === '1' ? data.filter((r) => r.visibility === 'private') : data) : null), [data, mine])
+  const myCount = data ? data.filter((r) => r.visibility === 'private').length : 0
+
   const results = useMemo(
-    () => (data ? filterResources(data, { q: deferredQ, type, subject, course, sort, onlySaved: saved === '1', savedIds: savedResources }) : []),
-    [data, deferredQ, type, subject, course, sort, saved, savedResources],
+    () => (visible ? filterResources(visible, { q: deferredQ, type, subject, course, sort, onlySaved: saved === '1', savedIds: savedResources }) : []),
+    [visible, deferredQ, type, subject, course, sort, saved, savedResources],
   )
 
   // Type chips with counts (counted before the type filter so they stay informative).
   const typeOptions = useMemo(() => {
-    const base = data ? filterResources(data, { q: deferredQ, subject, course, onlySaved: saved === '1', savedIds: savedResources }) : []
+    const base = visible ? filterResources(visible, { q: deferredQ, subject, course, onlySaved: saved === '1', savedIds: savedResources }) : []
     return [
       { value: 'all', label: `Усі · ${base.length}` },
       ...Object.entries(RESOURCE_TYPES).map(([value, t]) => ({ value, label: `${t.label} · ${base.filter((r) => r.type === value).length}` })),
     ]
-  }, [data, deferredQ, subject, course, saved, savedResources])
+  }, [visible, deferredQ, subject, course, saved, savedResources])
 
-  const isFiltered = Boolean(q) || type !== 'all' || subject !== 'all' || course !== 'all' || saved === '1'
+  const isFiltered = Boolean(q) || type !== 'all' || subject !== 'all' || course !== 'all' || saved === '1' || mine === '1'
 
   return (
     <>
@@ -58,11 +59,9 @@ export default function StudyPage() {
         title="Навчання"
         description="Конспекти, підручники бібліотеки, методички та ресурси з програмування."
         actions={
-          user.isAdmin && (
-            <Button leftIcon={Plus} onClick={() => setCreateOpen(true)}>
-              Додати матеріал
-            </Button>
-          )
+          <Button as={Link} to="/study/new" leftIcon={Plus}>
+            Додати матеріал
+          </Button>
         }
       />
 
@@ -75,6 +74,11 @@ export default function StudyPage() {
           <Chip active={saved === '1'} onClick={() => setSaved(saved === '1' ? '' : '1')} className="h-11 rounded-control px-4">
             Збережені
             <span className="rounded-full bg-black/15 px-1.5 text-xs font-bold">{savedResources.length}</span>
+          </Chip>
+          <Chip active={mine === '1'} onClick={() => setMine(mine === '1' ? '' : '1')} className="h-11 rounded-control px-4">
+            <Lock className="size-3.5" aria-hidden />
+            Мої матеріали
+            <span className="rounded-full bg-black/15 px-1.5 text-xs font-bold">{myCount}</span>
           </Chip>
         </div>
       </div>
@@ -94,7 +98,7 @@ export default function StudyPage() {
         empty={
         <EmptyState
           icon={BookOpen}
-          title={saved === '1' && !q ? 'Збережених матеріалів поки немає' : 'Нічого не знайдено'}
+          title={mine === '1' && !q ? 'Особистих матеріалів поки немає' : saved === '1' && !q ? 'Збережених матеріалів поки немає' : 'Нічого не знайдено'}
           description="Змініть запит або фільтри. Щоб зберегти матеріал, натисніть на закладку на картці."
           action={
             <Button variant="secondary" onClick={resetFilters}>
@@ -107,13 +111,6 @@ export default function StudyPage() {
         <ResourceCard resource={r} linkState={returnState} />
         )}
       />
-      {user.isAdmin && (
-        <CreateResourceModal
-          open={createOpen}
-          onClose={() => setCreateOpen(false)}
-          onCreated={() => setResourcesVersion((version) => version + 1)}
-        />
-      )}
     </>
   )
 }

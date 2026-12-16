@@ -17,14 +17,16 @@ export function ResourceAvailability({ resource: r, reserved = false, className 
     return (
       <span className={cn('flex items-center gap-1.5 text-xs text-muted', className)}>
         <ExternalLink className="size-3.5" aria-hidden />
-        {r.format} · {r.level}
+        {[r.format ?? 'Онлайн', r.level].filter(Boolean).join(' · ')}
       </span>
     )
   }
   return (
     <span className={cn('flex items-center gap-1.5 text-xs text-muted', className)}>
       <Download className="size-3.5" aria-hidden />
-      {formatCount(r.downloads)} завантажень · {r.pages} с.
+      {[r.filePath ? `Файл ${r.format ?? ''}`.trim() : r.url ? 'Посилання' : null, r.downloads ? `${formatCount(r.downloads)} завантажень` : null, r.pages ? `${r.pages} с.` : null]
+        .filter(Boolean)
+        .join(' · ') || 'Без файлу'}
     </span>
   )
 }
