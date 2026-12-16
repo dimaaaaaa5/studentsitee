@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Reply } from 'lucide-react'
 import { Navigate } from 'react-router-dom'
+import { FeedbackCard } from '@/components/features/feedback/FeedbackCard'
 import { RaccoonIcon } from '@/components/features/feedback/RaccoonIcon'
 import { PageHeader } from '@/components/layout'
-import { Avatar, Badge, Button, Card, EmptyState, Select, Skeleton } from '@/components/ui'
+import { Button, Card, EmptyState, Select, Skeleton, Textarea } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
-import { getFeedback } from '@/services/feedbackService'
+import { FEEDBACK_STATUSES, getFeedback, updateFeedback } from '@/services/feedbackService'
 
 const SCORES = [1, 2, 3, 4, 5]
 const RATING_FILTERS = [
@@ -14,43 +15,105 @@ const RATING_FILTERS = [
   ...SCORES.map((value) => ({ value, label: String(value) })),
   { value: 'unrated', label: 'Без оцінки' },
 ]
-const dateTime = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'long', timeStyle: 'short' })
+const STATUS_FILTERS = [{ value: 'all', label: 'Усі' }, ...FEEDBACK_STATUSES]
 
-function FeedbackCard({ entry }) {
-  const { author, date, rating, text } = entry
+function FeedbackEditor({ entry, onSaved, onReload, onStart, saved }) {
+  const [editing, setEditing] = useState(false)
+  const [status, setStatus] = useState(entry.status)
+  const [reply, setReply] = useState(entry.reply ?? '')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
+  const changed = status !== entry.status || reply.trim() !== (entry.reply ?? '')
+  const canSave = changed && (!editing || Boolean(reply.trim()))
+
+  function reset() {
+    setEditing(false)
+    setStatus(entry.status)
+    setReply(entry.reply ?? '')
+    setError('')
+  }
+
+  async function save(event) {
+    event.preventDefault()
+    if (!canSave || pending.current) return
+    pending.current = true
+    onStart()
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await updateFeedback(entry, { status, reply })
+      setEditing(false)
+      setStatus(updated.status)
+      setReply(updated.reply ?? '')
+      onSaved(updated)
+    } catch (err) {
+      setError(/[а-яіїєґ]/i.test(err.message) ? err.message : 'Не вдалося зберегти зміни. Спробуйте ще раз.')
+    } finally {
+      pending.current = false
+      setSaving(false)
+    }
+  }
 
   return (
-    <Card as="article" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar name={author} size="sm" />
-          <div className="min-w-0">
-            <h2 className="font-semibold wrap-anywhere">{author}</h2>
-            <time dateTime={date} className="text-xs text-muted">{dateTime.format(new Date(date))}</time>
+    <form onSubmit={save} className="border-t border-line pt-4">
+      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-3">
+        {saved && !editing && !changed && !error && <p role="status" className="text-sm text-green-fg">Зміни збережено.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Select label="Статус" size="sm" options={FEEDBACK_STATUSES} value={status} onChange={setStatus} />
+          {!editing && (
+            <Button size="sm" variant="secondary" leftIcon={Reply} onClick={() => setEditing(true)}>
+              {entry.reply ? 'Редагувати відповідь' : 'Відповісти'}
+            </Button>
+          )}
+        </div>
+        {editing && (
+          <Textarea
+            label="Відповідь адміністрації"
+            placeholder="Напишіть відповідь автору відгуку…"
+            value={reply}
+            onChange={(event) => setReply(event.target.value)}
+            required
+            rows={3}
+          />
+        )}
+        {error && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger-fg">
+            {error}
+            <Button variant="ghost" size="sm" onClick={onReload}>Скинути чернетки й оновити список</Button>
           </div>
-        </div>
-        <Badge variant="outline">Статус недоступний</Badge>
-      </div>
-      {rating == null ? (
-        <p className="text-sm text-muted">Без оцінки</p>
-      ) : (
-        <div role="img" aria-label={`Оцінка ${rating} з 5`} className="flex items-center gap-1">
-          {SCORES.map((score) => (
-            <RaccoonIcon key={score} className={score <= rating ? 'size-7 text-link' : 'size-7 text-subtle opacity-50'} />
-          ))}
-          <span className="ml-1 text-sm font-semibold">{rating} / 5</span>
-        </div>
-      )}
-      <p className="leading-relaxed whitespace-pre-wrap wrap-anywhere">{text}</p>
-      <Button className="sm:self-end" size="sm" leftIcon={Reply} disabled>Відповісти</Button>
-    </Card>
+        )}
+        {(editing || changed) && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={reset}>Скасувати</Button>
+            <Button type="submit" size="sm" disabled={!canSave} loading={saving}>
+              {saving ? 'Збереження…' : editing && !entry.reply ? 'Надіслати відповідь' : 'Зберегти зміни'}
+            </Button>
+          </div>
+        )}
+      </fieldset>
+    </form>
   )
 }
 
 function FeedbackList() {
   const [rating, setRating] = useState('all')
+  const [status, setStatus] = useState('all')
+  const [updates, setUpdates] = useState({})
+  const [savedId, setSavedId] = useState(null)
   const [version, setVersion] = useState(0)
-  const { data: entries, loading, error } = useAsync(getFeedback, version)
+  const { data: initial, loading, error } = useAsync(getFeedback, version)
+
+  function reload() {
+    setUpdates({})
+    setSavedId(null)
+    setVersion((current) => current + 1)
+  }
+
+  function handleSaved(updated) {
+    setUpdates((current) => ({ ...current, [updated.id]: updated }))
+    setSavedId(updated.id)
+  }
 
   if (loading) {
     return (
@@ -66,15 +129,17 @@ function FeedbackList() {
     return (
       <Card role="alert">
         <p className="mb-3 text-danger-fg">Не вдалося завантажити відгуки.</p>
-        <Button variant="secondary" onClick={() => setVersion((current) => current + 1)}>Спробувати ще раз</Button>
+        <Button variant="secondary" onClick={reload}>Спробувати ще раз</Button>
       </Card>
     )
   }
 
+  const entries = initial.map((entry) => updates[entry.id] ?? entry)
   const rated = entries.filter((entry) => entry.rating != null)
   const average = rated.length ? rated.reduce((sum, entry) => sum + entry.rating, 0) / rated.length : null
   const filtered = entries.filter((entry) =>
-    rating === 'all' || (rating === 'unrated' ? entry.rating == null : entry.rating === rating),
+    (status === 'all' || entry.status === status) &&
+    (rating === 'all' || (rating === 'unrated' ? entry.rating == null : entry.rating === rating)),
   )
 
   return (
@@ -99,13 +164,27 @@ function FeedbackList() {
         </dl>
         <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
           <Select label="Оцінка" options={RATING_FILTERS} value={rating} onChange={setRating} className="[&>button]:w-full" />
+          <Select label="Статус" options={STATUS_FILTERS} value={status} onChange={setStatus} className="[&>button]:w-full" />
           <span role="status" className="text-sm text-muted sm:ml-auto">Знайдено відгуків: {filtered.length}</span>
         </div>
       </Card>
-      {filtered.length === 0 && (
-        <EmptyState compact title={entries.length ? 'За цією оцінкою відгуків немає' : 'Відгуків поки немає'} />
+      {savedId && !filtered.some((entry) => entry.id === savedId) && (
+        <p role="status" className="text-sm text-green-fg">Зміни збережено. Відгук приховано поточними фільтрами.</p>
       )}
-      {filtered.map((entry) => <FeedbackCard key={entry.id} entry={entry} />)}
+      {filtered.length === 0 && (
+        <EmptyState compact title={entries.length ? 'За цими фільтрами відгуків немає' : 'Відгуків поки немає'} />
+      )}
+      {filtered.map((entry) => (
+        <FeedbackCard key={entry.id} entry={entry}>
+          <FeedbackEditor
+            entry={entry}
+            onStart={() => setSavedId(null)}
+            saved={savedId === entry.id}
+            onSaved={handleSaved}
+            onReload={reload}
+          />
+        </FeedbackCard>
+      ))}
     </div>
   )
 }
@@ -118,9 +197,9 @@ export default function FeedbackPage() {
     <div className="max-w-3xl">
       <PageHeader
         title="Відгуки спільноти"
-        description="Відповіді та зміна статусів поки недоступні. Їх можна буде використовувати після оновлення бази даних."
+        description="Відповідайте на відгуки та змінюйте їхній статус. Автор бачить відповідь і статус у розділі «Мої відгуки»."
       />
-      <FeedbackList />
+      <FeedbackList key={user.id} />
     </div>
   )
 }

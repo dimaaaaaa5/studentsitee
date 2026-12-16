@@ -1,14 +1,47 @@
 import { useRef, useState } from 'react'
-import { CheckCircle2, Send } from 'lucide-react'
+import { CheckCircle2, RefreshCw, Send } from 'lucide-react'
+import { FeedbackCard } from '@/components/features/feedback/FeedbackCard'
 import { RaccoonRating } from '@/components/features/feedback/RaccoonRating'
 import { PageHeader } from '@/components/layout'
-import { Button, Card, Textarea } from '@/components/ui'
-import { isValidRatedFeedback, submitRatedFeedback } from '@/services/feedbackService'
+import { Button, Card, EmptyState, Skeleton, Textarea } from '@/components/ui'
+import { useAsync } from '@/hooks/useAsync'
+import { useAuth } from '@/hooks/useAuth'
+import { getMyFeedback, isValidRatedFeedback, submitRatedFeedback } from '@/services/feedbackService'
 
 const MIN = 10
 const MAX = 1000
 
+function MyFeedback({ userId, version, refresh }) {
+  const { data, loading, error } = useAsync(() => getMyFeedback(userId), `${userId}:${version}`)
+
+  return (
+    <section aria-labelledby="my-feedback" className="mt-8 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="my-feedback" className="text-heading">Мої відгуки</h2>
+        <Button variant="ghost" size="sm" leftIcon={RefreshCw} disabled={loading} onClick={refresh}>
+          {loading ? 'Завантаження…' : 'Оновити'}
+        </Button>
+      </div>
+      {loading ? (
+        <Skeleton className="h-40 rounded-card" />
+      ) : error ? (
+        <Card role="alert">
+          <p className="mb-3 text-danger-fg">Не вдалося завантажити твої відгуки.</p>
+          <Button variant="secondary" onClick={refresh}>Спробувати ще раз</Button>
+        </Card>
+      ) : data.length === 0 ? (
+        <EmptyState compact title="Тут з’являться твої відгуки" description="Залиш відгук, щоб стежити за його статусом і відповіддю адміністрації." />
+      ) : (
+        data.map((entry) => <FeedbackCard key={entry.id} entry={entry} />)
+      )}
+    </section>
+  )
+}
+
 export default function FeedbackPage() {
+  const { user } = useAuth()
+  const [version, setVersion] = useState(0)
+  const refresh = () => setVersion((current) => current + 1)
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [sent, setSent] = useState(false)
@@ -28,6 +61,7 @@ export default function FeedbackPage() {
       setSent(true)
       setRating(0)
       setComment('')
+      refresh()
     } catch {
       setError('Не вдалося підтвердити надсилання відгуку. Перевір з’єднання та спробуй ще раз.')
     } finally {
@@ -77,6 +111,7 @@ export default function FeedbackPage() {
           </Button>
         </Card>
       )}
+      <MyFeedback userId={user.id} version={version} refresh={refresh} />
     </div>
   )
 }
