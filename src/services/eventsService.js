@@ -57,14 +57,11 @@ export async function createEvent(input, user) {
   return event
 }
 
-export async function deleteMyEvent(id) {
+/** The author or staff can delete an event (the database checks it). Attendees get a notification. */
+export async function deleteEvent(id) {
+  const deleted = await run(supabase.from('events').delete().eq('id', id).select('id'))
+  if (!deleted.length) throw new Error('Видалити цю подію може лише її автор або адміністрація.')
   eventsStore.set((list) => list.filter((e) => e.id !== id))
-  try {
-    await run(supabase.from('events').delete().eq('id', id))
-  } catch (err) {
-    eventsStore.refresh().catch(() => {})
-    throw err
-  }
 }
 
 export function filterEvents(list, { q = '', type = 'all', onlyGoing = false, goingIds = [], userId }) {

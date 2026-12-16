@@ -3,7 +3,7 @@ import { CalendarDays, Check, Clock, MapPin, Trash2, UserRound, Users } from 'lu
 import { Badge, Button, ConfirmDialog } from '@/components/ui'
 import { usePreview } from '@/hooks/usePreview'
 import { useAuth } from '@/hooks/useAuth'
-import { deleteMyEvent } from '@/services/eventsService'
+import { deleteEvent } from '@/services/eventsService'
 import { CoverArt } from '@/components/widgets/CoverArt'
 import { MetaList } from '@/components/widgets/MetaList'
 import { EVENT_TYPES } from '@/constants/categories'
@@ -17,9 +17,12 @@ export function EventPreview({ item }) {
   const going = isGoing(item.id)
   const [now] = useState(() => Date.now())
   const [confirm, setConfirm] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const { closePreview } = usePreview()
   const { user } = useAuth()
   const isOwner = Boolean(item.ownerId) && item.ownerId === user?.id
+  // Автор видаляє свою подію, адміністрація — будь-яку.
+  const canDelete = isOwner || Boolean(user?.isStaff)
   const isPast = new Date(item.startsAt).getTime() < now
   const isDeadline = item.type === 'deadline'
   const attendees = item.attendees + (going ? 1 : 0)
@@ -56,22 +59,39 @@ export function EventPreview({ item }) {
           </Button>
         )}
         {isPast && <p className="mt-6 text-sm text-subtle">Подія вже відбулася.</p>}
-        {isOwner && (
+        {canDelete && (
           <>
             <Button variant="ghost" leftIcon={Trash2} onClick={() => setConfirm(true)} className="mt-3 ml-2 text-danger-fg hover:bg-danger/10 hover:text-danger-fg">
               Видалити подію
             </Button>
             <ConfirmDialog
               open={confirm}
-              onClose={() => setConfirm(false)}
-              onConfirm={() => {
-                deleteMyEvent(item.id)
+              onClose={() => {
                 setConfirm(false)
-                closePreview()
+                setDeleteError('')
+              }}
+              onConfirm={async () => {
+                try {
+                  await deleteEvent(item.id)
+                  setConfirm(false)
+                  closePreview()
+                } catch (err) {
+                  setDeleteError(err.message)
+                }
               }}
               title="Видалити подію?"
-              description={`«${item.title}» зникне з календаря.`}
-            />
+              description={
+                isOwner
+                  ? `«${item.title}» зникне з календаря.`
+                  : `«${item.title}» зникне з календаря для всіх. Ті, хто збирався піти, отримають сповіщення про скасування.`
+              }
+            >
+              {deleteError && (
+                <p role="alert" className="text-sm text-danger-fg">
+                  {deleteError}
+                </p>
+              )}
+            </ConfirmDialog>
           </>
         )}
       </div>
