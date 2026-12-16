@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CheckCircle2, Send } from 'lucide-react'
 import { RaccoonRating } from '@/components/features/feedback/RaccoonRating'
 import { PageHeader } from '@/components/layout'
 import { Button, Card, Textarea } from '@/components/ui'
+import { isValidRatedFeedback, submitRatedFeedback } from '@/services/feedbackService'
 
 const MIN = 10
 const MAX = 1000
@@ -11,14 +12,28 @@ export default function FeedbackPage() {
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [sent, setSent] = useState(false)
-  const valid = rating >= 1 && rating <= 5 && comment.trim().length >= MIN && comment.length <= MAX
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const pending = useRef(false)
+  const valid = isValidRatedFeedback(rating, comment)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    if (!valid) return
-    setSent(true)
-    setRating(0)
-    setComment('')
+    if (!valid || pending.current) return
+    pending.current = true
+    setSending(true)
+    setError('')
+    try {
+      await submitRatedFeedback({ rating, text: comment })
+      setSent(true)
+      setRating(0)
+      setComment('')
+    } catch {
+      setError('Не вдалося підтвердити надсилання відгуку. Перевір з’єднання та спробуй ще раз.')
+    } finally {
+      pending.current = false
+      setSending(false)
+    }
   }
 
   return (
@@ -29,18 +44,21 @@ export default function FeedbackPage() {
           <div role="status">
             <CheckCircle2 className="mx-auto mb-3 size-10 text-success" aria-hidden />
             <h2 className="text-heading">Дякуємо за відгук!</h2>
-            <p className="mt-1 text-muted">Це демоверсія. Відгук не збережено в базі даних.</p>
+            <p className="mt-1 text-muted">Твій відгук успішно надіслано.</p>
           </div>
           <Button variant="ghost" onClick={() => setSent(false)}>Залишити ще один відгук</Button>
         </Card>
       ) : (
         <Card as="form" onSubmit={handleSubmit} className="flex flex-col gap-6 sm:p-8">
-          <RaccoonRating value={rating} onChange={setRating} />
+          <fieldset disabled={sending} className="min-w-0">
+            <RaccoonRating value={rating} onChange={setRating} />
+          </fieldset>
           <Textarea
             label="Коментар"
             placeholder="Що тобі сподобалося? Що варто покращити?"
             rows={5}
             required
+            disabled={sending}
             minLength={MIN}
             maxLength={MAX}
             value={comment}
@@ -52,8 +70,10 @@ export default function FeedbackPage() {
               </span>
             }
           />
-          <Button type="submit" leftIcon={Send} disabled={!valid} className="sm:self-end">
-            Надіслати відгук
+          <p className="text-sm text-muted">Відгук не анонімний. Адміністратори й модератори бачитимуть твоє ім’я.</p>
+          {error && <p role="alert" className="text-sm text-danger-fg">{error}</p>}
+          <Button type="submit" leftIcon={Send} loading={sending} disabled={!valid} className="sm:self-end">
+            {sending ? 'Надсилання…' : 'Надіслати відгук'}
           </Button>
         </Card>
       )}
