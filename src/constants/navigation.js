@@ -10,6 +10,7 @@ import {
   MessageSquareHeart,
   ShieldBan,
   StickyNote,
+  Flag,
 } from 'lucide-react'
 
 export const MAIN_NAV = [
@@ -27,6 +28,7 @@ export const MAIN_NAV = [
 export const STAFF_NAV = [
   { to: '/admin/blacklist', label: 'Чорний список', icon: ShieldBan },
   { to: '/admin/feedback', label: 'Відгуки', icon: Inbox },
+  { to: '/admin/reports', label: 'Скарги', icon: Flag },
 ]
 
 const nav = (to) => MAIN_NAV.find((n) => n.to === to)
@@ -36,3 +38,4 @@ export const BOTTOM_NAV = [nav('/'), nav('/board'), nav('/events'), nav('/messag
 
 export const APP_NAME = 'LP Community'
 export const APP_TAGLINE = 'Студентська спільнота'
+

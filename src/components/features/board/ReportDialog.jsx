@@ -1,0 +1,56 @@
+import { useState } from 'react'
+import { Flag } from 'lucide-react'
+import { Button, ChipGroup, Field, Modal, Textarea } from '@/components/ui'
+import { REPORT_REASON_OPTIONS, createReport } from '@/services/reportService'
+
+/** Діалог «Поскаржитись» на оголошення Студ-дошки. */
+export function ReportDialog({ post, open, onClose, onSent }) {
+  const [reason, setReason] = useState('spam')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (reason === 'other' && description.trim().length < 5) return setError('Опишіть, що не так, хоча б кількома словами.')
+    setSaving(true)
+    setError('')
+    try {
+      await createReport({ postId: post.id, reason, description })
+      onSent()
+      onClose()
+      setDescription('')
+    } catch (err) {
+      if (err.code === '23505') {
+        onSent()
+        onClose()
+      } else setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Поскаржитись на оголошення" description={`«${post.title}»`}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <Field id="report-reason" label="Причина">
+          <ChipGroup label="Причина" options={REPORT_REASON_OPTIONS} value={reason} onChange={setReason} />
+        </Field>
+        <Textarea label="Опис" rows={4} maxLength={500} placeholder="Що саме не так (необов’язково)" value={description} onChange={(e) => setDescription(e.target.value)} />
+        {error && (
+          <p role="alert" className="text-sm text-danger-fg">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Скасувати
+          </Button>
+          <Button type="submit" leftIcon={Flag} loading={saving}>
+            Надіслати
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
