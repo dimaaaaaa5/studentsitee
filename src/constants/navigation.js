@@ -11,6 +11,7 @@ import {
   ShieldBan,
   StickyNote,
   Flag,
+  MapPin,
 } from 'lucide-react'
 
 export const MAIN_NAV = [
@@ -21,6 +22,7 @@ export const MAIN_NAV = [
   { to: '/study', label: 'Навчання', icon: BookOpen },
   { to: '/projects', label: 'Проєкти', icon: FolderKanban },
   { to: '/events', label: 'Події', icon: CalendarDays },
+  { to: '/map', label: 'Навігатор', icon: MapPin },
   { to: '/feedback', label: 'Відгуки', icon: MessageSquareHeart },
 ]
 

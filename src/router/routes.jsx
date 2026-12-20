@@ -49,6 +49,7 @@ export const router = createBrowserRouter([
               { path: 'projects/new', handle: { title: 'Новий проєкт' }, lazy: page(() => import('@/pages/projects/CreateProjectPage')) },
               { path: 'projects/:id', handle: { title: 'Проєкти' }, lazy: page(() => import('@/pages/projects/ProjectDetailPage')) },
               { path: 'events', handle: { title: 'Події' }, lazy: page(() => import('@/pages/events/EventsPage')) },
+              { path: 'map', handle: { title: 'Навігатор' }, lazy: page(() => import('@/pages/CampusMap')) },
               { path: 'feedback', handle: { title: 'Відгуки та пропозиції' }, lazy: page(() => import('@/pages/feedback/FeedbackPage')) },
               { path: 'meet', handle: { title: 'Знайомства' }, lazy: page(() => import('@/pages/meet/MeetPage')) },
               { path: 'profile', handle: { title: 'Мій профіль' }, lazy: page(() => import('@/pages/profile/ProfilePage')) },
