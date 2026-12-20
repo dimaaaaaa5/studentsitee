@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { CAMPUSES, PAIR_TIMES } from '../data/campuses';
+import 'leaflet/dist/leaflet.css';
 
 const LVIV_BOUNDS = [
   [49.76, 23.88],
@@ -67,10 +68,14 @@ const userIcon = L.divIcon({
 function ChangeView({ center }) {
   const map = useMap();
   useEffect(() => {
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 100);
     if (center) map.flyTo(center, 16, { duration: 0.5 });
   }, [center, map]);
   return null;
 }
+
 
 export default function CampusMap() {
   const [selectedCampus, setSelectedCampus] = useState(CAMPUSES[0]);
