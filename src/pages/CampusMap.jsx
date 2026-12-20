@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { CAMPUSES, PAIR_TIMES } from '../data/campuses';
+import { supabase } from '../lib/supabase'; // <-- перевір точний шлях до вашого файлу з supabase
 import 'leaflet/dist/leaflet.css';
 
 const LVIV_BOUNDS = [
@@ -84,7 +85,6 @@ const userIcon = L.divIcon({
   iconAnchor: [8, 8],
 });
 
-// Кругла іконка зі сходами та людиною, яка піднімається
 const stairsIcon = L.divIcon({
   className: '',
   html: `<div style="
@@ -104,7 +104,6 @@ const stairsIcon = L.divIcon({
   iconAnchor: [14, 14],
 });
 
-// Відстань у метрах між двома координатами
 function getDistanceMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -144,10 +143,7 @@ function AdminMapClick({ isAdmin, onRightClick }) {
 export default function CampusMap() {
   const isAdmin = true; // TODO: замінити на перевірку ролі з Supabase (user?.role === 'admin')
 
-  const [customPlaces, setCustomPlaces] = useState(() => {
-    const saved = localStorage.getItem('lp-custom-places');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [customPlaces, setCustomPlaces] = useState([]);
 
   const [deletedIds, setDeletedIds] = useState(() => {
     const saved = localStorage.getItem('lp-deleted-places');
@@ -171,11 +167,9 @@ export default function CampusMap() {
   const [userPos, setUserPos] = useState(null);
   const [routeMode, setRouteMode] = useState('foot');
   const [routeCoords, setRouteCoords] = useState([]);
-  const [walkTailCoords, setWalkTailCoords] = useState([]); // пунктир до самої точки
+  const [walkTailCoords, setWalkTailCoords] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
-
-  // Круглі значки сходів, які РЕАЛЬНО на маршруті
   const [routeStairsMarkers, setRouteStairsMarkers] = useState([]);
 
   const [schedule, setSchedule] = useState(() => {
@@ -195,9 +189,39 @@ export default function CampusMap() {
     return cat !== 'campus';
   });
 
+  // Завантаження міток із Supabase
   useEffect(() => {
-    localStorage.setItem('lp-custom-places', JSON.stringify(customPlaces));
-  }, [customPlaces]);
+    async function loadPlaces() {
+      const { data, error } = await supabase
+        .from('campus_places')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error('Помилка завантаження міток:', error);
+        return;
+      }
+
+      if (data) {
+        const formatted = data.map((row) => ({
+          id: row.id,
+          short: row.short,
+          name: row.name,
+          address: row.address,
+          lat: row.lat,
+          lng: row.lng,
+          category: row.category,
+          customCategoryLabel: row.custom_category_label || '',
+          nearestStop: row.nearest_stop || 'Див. на карті',
+          routes: Array.isArray(row.routes) ? row.routes : [],
+          isCustom: true,
+        }));
+        setCustomPlaces(formatted);
+      }
+    }
+
+    loadPlaces();
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('lp-deleted-places', JSON.stringify(deletedIds));
@@ -237,21 +261,46 @@ export default function CampusMap() {
     }
   };
 
-  const handleSavePin = (e) => {
+  // Збереження нової мітки в Supabase
+  const handleSavePin = async (e) => {
     e.preventDefault();
     if (!draftForm.name.trim() || !draftPin) return;
 
-    const newPlace = {
-      id: `custom-${Date.now()}`,
+    const newId = `custom-${Date.now()}`;
+    const customLabel =
+      draftForm.category === 'other' ? draftForm.customCategoryLabel.trim() || 'Інше' : '';
+
+    const dbRow = {
+      id: newId,
       short: draftForm.short.trim() || '★',
       name: draftForm.name.trim(),
       address: draftForm.address.trim() || 'Львів',
       lat: draftPin.lat,
       lng: draftPin.lng,
       category: draftForm.category,
-      customCategoryLabel:
-        draftForm.category === 'other' ? draftForm.customCategoryLabel.trim() || 'Інше' : '',
-      nearestStop: 'Див. на карті',
+      custom_category_label: customLabel,
+      nearest_stop: 'Див. на карті',
+      routes: [],
+    };
+
+    const { error } = await supabase.from('campus_places').insert([dbRow]);
+
+    if (error) {
+      console.error('Помилка збереження мітки:', error);
+      alert(`Не вдалося зберегти мітку: ${error.message}`);
+      return;
+    }
+
+    const newPlace = {
+      id: dbRow.id,
+      short: dbRow.short,
+      name: dbRow.name,
+      address: dbRow.address,
+      lat: dbRow.lat,
+      lng: dbRow.lng,
+      category: dbRow.category,
+      customCategoryLabel: customLabel,
+      nearestStop: dbRow.nearest_stop,
       routes: [],
       isCustom: true,
     };
@@ -268,12 +317,25 @@ export default function CampusMap() {
     });
   };
 
-  const handleDeletePin = (place) => {
+  // Видалення мітки з Supabase
+  const handleDeletePin = async (place) => {
     if (place.isCustom) {
+      const { error } = await supabase
+        .from('campus_places')
+        .delete()
+        .eq('id', place.id);
+
+      if (error) {
+        console.error('Помилка видалення мітки:', error);
+        alert(`Не вдалося видалити мітку: ${error.message}`);
+        return;
+      }
+
       setCustomPlaces((prev) => prev.filter((item) => item.id !== place.id));
     } else {
       setDeletedIds((prev) => [...prev, place.id]);
     }
+
     const remaining = allPlaces.filter((item) => item.id !== place.id);
     if (remaining.length > 0) {
       setSelectedCampus(remaining[0]);
@@ -284,7 +346,6 @@ export default function CampusMap() {
     setRouteInfo(null);
   };
 
-  // Шукаємо сходи і залишаємо ТІЛЬКИ ті, що на самій лінії маршруту (в межах 12 метрів)
   const fetchStairsOnRouteOnly = async (routePts) => {
     if (!routePts || routePts.length < 2) return [];
 
@@ -308,7 +369,6 @@ export default function CampusMap() {
         if (!el.geometry || el.geometry.length === 0) continue;
         const mid = el.geometry[Math.floor(el.geometry.length / 2)];
 
-        // Перевіряємо чи центр сходів ближче ніж 12 метрів до будь-якої точки маршруту
         const isOnRoute = routePts.some(
           ([rLat, rLng]) => getDistanceMeters(mid.lat, mid.lon, rLat, rLng) <= 12
         );
@@ -329,7 +389,6 @@ export default function CampusMap() {
   const buildRoute = async (mode = routeMode) => {
     setRouteMode(mode);
 
-    // Якщо геолокація не у Львові — стартуємо від Головного корпусу ЛП
     const isInLviv =
       userPos &&
       userPos[0] >= LVIV_BOUNDS[0][0] &&
@@ -367,7 +426,6 @@ export default function CampusMap() {
         const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
         setRouteCoords(coords);
 
-        // Домальовуємо пунктирний «хвостик» від кінця дороги до самої точки маркера (як у Google Maps)
         const lastPt = coords[coords.length - 1];
         const gap = getDistanceMeters(lastPt[0], lastPt[1], end[0], end[1]);
         if (gap > 5) {
@@ -380,7 +438,6 @@ export default function CampusMap() {
         const distText = distM >= 1000 ? `${(distM / 1000).toFixed(2)} км` : `${Math.round(distM)} м`;
         const min = Math.max(1, Math.round(route.duration / 60));
 
-        // Значки сходів ТІЛЬКИ на цій лінії маршруту
         const stairsOnRoute = await fetchStairsOnRouteOnly(coords);
         setRouteStairsMarkers(stairsOnRoute);
 
@@ -532,7 +589,6 @@ export default function CampusMap() {
             </Marker>
           )}
 
-          {/* Основний маршрут */}
           {routeCoords.length > 0 && (
             <Polyline
               positions={routeCoords}
@@ -540,7 +596,6 @@ export default function CampusMap() {
             />
           )}
 
-          {/* Пунктирний відрізок від кінця дороги до самої точки на карті */}
           {walkTailCoords.length === 2 && (
             <Polyline
               positions={walkTailCoords}
@@ -548,7 +603,6 @@ export default function CampusMap() {
             />
           )}
 
-          {/* Круглі значки сходів ТІЛЬКИ на лінії маршруту */}
           {routeStairsMarkers.map((st) => (
             <Marker key={st.id} position={st.position} icon={stairsIcon}>
               <Popup>
