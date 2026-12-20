@@ -43,6 +43,7 @@ export function MiniCalendar({ selected, onSelect, eventDays = new Set(), classN
                 const inMonth = day.getMonth() === cursor.getMonth()
                 const today = isToday(day)
                 const hasEvents = eventDays.has(dayKey(day))
+                const isPast = day < new Date(new Date().setHours(0, 0, 0, 0))
                 const isSelected = isSameDay(day, selected)
                 return (
                   <td key={dayKey(day)} className="p-0">
@@ -58,7 +59,8 @@ export function MiniCalendar({ selected, onSelect, eventDays = new Set(), classN
                         'mx-auto flex size-9 items-center justify-center rounded-[0.6rem] text-[0.9375rem] font-semibold tabular-nums transition-[background-color,color,box-shadow] duration-150',
                         !inMonth && 'text-subtle',
                         inMonth && !today && !hasEvents && 'text-fg hover:bg-surface-2',
-                        hasEvents && !today && 'bg-amber text-[#2a1d00] hover:brightness-110',
+                        hasEvents && !today && !isPast && 'bg-amber text-[#2a1d00] hover:brightness-110',
+                        hasEvents && !today && isPast && 'bg-surface-2 text-muted opacity-70 hover:brightness-110',
                         today && 'bg-primary text-primary-fg',
                         isSelected && 'ring-2 ring-fg/80 ring-offset-2 ring-offset-surface',
                       )}
