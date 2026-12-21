@@ -3,7 +3,7 @@ import { CalendarClock, MapPin, MessageSquare, Plus, Send, StickyNote, Trash2 } 
 import { Link, useNavigate } from 'react-router-dom'
 import { ReportButton } from '@/components/features/board/ReportDialog'
 import { PageHeader } from '@/components/layout'
-import { Avatar, Badge, Button, Card, Chip, ChipGroup, ConfirmDialog, EmptyState, Field, Input, Modal, Skeleton, Textarea } from '@/components/ui'
+import { Avatar, Badge, Button, IconButton, Card, Chip, ChipGroup, ConfirmDialog, EmptyState, Field, Input, Modal, Skeleton, Textarea } from '@/components/ui'
 import { MetaList } from '@/components/widgets/MetaList'
 import { SearchField } from '@/components/widgets/SearchField'
 import { BOARD_CATEGORIES, toOptions } from '@/constants/categories'
@@ -96,25 +96,30 @@ function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) 
           items={[p.schedule && { icon: CalendarClock, label: p.schedule }, p.location && { icon: MapPin, label: p.location }, p.contact && { icon: Send, label: p.contact }]}
         />
       )}
+      {/* Автор окремим рядком, дії під ним — вміщається навіть у вузькій картці (3 колонки). */}
       <div className="mt-auto pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-        <Link to={isMine ? '/profile' : `/students/${p.ownerId}`} className="flex min-w-0 items-center gap-2 rounded-control hover:underline">
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <Link to={isMine ? '/profile' : `/students/${p.ownerId}`} className="flex min-w-0 items-center gap-2 self-start rounded-control hover:underline">
           <Avatar name={p.author.name} src={p.author.avatarUrl} tone={p.author.avatarTone} size="xs" status={online ? 'online' : undefined} />
           <span className="truncate text-sm font-medium">{isMine ? 'Ви' : p.author.name}</span>
         </Link>
-        <div className="flex flex-wrap gap-1">
+        <div className="flex items-center gap-1">
           {!isMine && (
-            <>
-              <Button size="sm" variant="soft" leftIcon={MessageSquare} onClick={onMessage}>
-                Написати
-              </Button>
-              <ReportButton kind="post" item={p} compact />
-            </>
-          )}
-          {canDelete && (
-            <Button size="sm" variant="ghost" leftIcon={Trash2} onClick={() => setConfirm(true)} className="text-danger-fg hover:bg-danger/10 hover:text-danger-fg" aria-label="Видалити оголошення">
-              <span className="sr-only sm:not-sr-only">Видалити</span>
+            <Button size="sm" variant="soft" leftIcon={MessageSquare} onClick={onMessage} className="mr-auto">
+              Написати
             </Button>
+          )}
+          {!isMine && <ReportButton kind="post" item={p} iconOnly />}
+          {canDelete && (
+            <IconButton
+              icon={Trash2}
+              label="Видалити оголошення"
+              title="Видалити"
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirm(true)}
+              className={isMine ? 'ml-auto text-danger-fg hover:bg-danger/10' : 'text-danger-fg hover:bg-danger/10'}
+            />
           )}
         </div>
       </div>

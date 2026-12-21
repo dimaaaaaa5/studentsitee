@@ -1,21 +1,26 @@
 import { useState } from 'react'
 import { Flag } from 'lucide-react'
-import { Button, ChipGroup, Field, Modal, Textarea } from '@/components/ui'
+import { Button, ChipGroup, Field, IconButton, Modal, Textarea } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { REPORT_REASON_OPTIONS, REPORT_TARGETS, createReport } from '@/services/reportService'
 
-export function ReportButton({ kind, item, className, compact = false }) {
+export function ReportButton({ kind, item, className, compact = false, iconOnly = false }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [result, setResult] = useState('')
   if (!user || !item.ownerId || item.ownerId === user.id || (kind === 'event' && item.type === 'deadline')) return null
 
   const label = result || 'Поскаржитися'
+  const buttonProps = { size: 'sm', variant: 'ghost', className, onClick: () => setOpen(true), disabled: Boolean(result), title: label }
   return (
     <>
-      <Button size="sm" variant="ghost" leftIcon={Flag} className={className} onClick={() => setOpen(true)} disabled={Boolean(result)} title={label}>
-        <span className={compact && !result ? 'sr-only sm:not-sr-only' : undefined}>{label}</span>
-      </Button>
+      {iconOnly ? (
+        <IconButton icon={Flag} label={result || `Поскаржитися на ${REPORT_TARGETS[kind]}`} {...buttonProps} />
+      ) : (
+        <Button leftIcon={Flag} {...buttonProps}>
+          <span className={compact && !result ? 'sr-only sm:not-sr-only' : undefined}>{label}</span>
+        </Button>
+      )}
       {open && <ReportDialog kind={kind} item={item} onClose={() => setOpen(false)} onSent={setResult} />}
     </>
   )
