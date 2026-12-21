@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { CalendarClock, Flag, MapPin, MessageSquare, Plus, Send, StickyNote, Trash2 } from 'lucide-react'
+import { CalendarClock, MapPin, MessageSquare, Plus, Send, StickyNote, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ReportDialog } from '@/components/features/board/ReportDialog'
+import { ReportButton } from '@/components/features/board/ReportDialog'
 import { PageHeader } from '@/components/layout'
 import { Avatar, Badge, Button, Card, Chip, ChipGroup, ConfirmDialog, EmptyState, Field, Input, Modal, Skeleton, Textarea } from '@/components/ui'
 import { MetaList } from '@/components/widgets/MetaList'
@@ -77,8 +77,6 @@ function NewPostModal({ open, onClose, onCreated }) {
 
 function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) {
   const cat = BOARD_CATEGORIES[p.category] ?? BOARD_CATEGORIES.other
-  const [reportOpen, setReportOpen] = useState(false)
-  const [reported, setReported] = useState(false)
   const [confirm, setConfirm] = useState(false)
   return (
     <Card as="article" className="flex flex-col p-5 animate-fade-up">
@@ -99,22 +97,20 @@ function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) 
         />
       )}
       <div className="mt-auto pt-4">
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <Link to={isMine ? '/profile' : `/students/${p.ownerId}`} className="flex min-w-0 items-center gap-2 rounded-control hover:underline">
           <Avatar name={p.author.name} src={p.author.avatarUrl} tone={p.author.avatarTone} size="xs" status={online ? 'online' : undefined} />
           <span className="truncate text-sm font-medium">{isMine ? 'Ви' : p.author.name}</span>
         </Link>
-        <div className="flex shrink-0 gap-1">
+        <div className="flex flex-wrap gap-1">
           {!isMine && (
-  <>
-    <Button size="sm" variant="soft" leftIcon={MessageSquare} onClick={onMessage}>
-      Написати
-    </Button>
-    <Button size="sm" variant="ghost" leftIcon={Flag} onClick={() => setReportOpen(true)} disabled={reported} aria-label="Поскаржитись на оголошення">
-      <span className="sr-only sm:not-sr-only">{reported ? 'Скаргу надіслано' : 'Поскаржитись'}</span>
-    </Button>
-  </>
-)}
+            <>
+              <Button size="sm" variant="soft" leftIcon={MessageSquare} onClick={onMessage}>
+                Написати
+              </Button>
+              <ReportButton kind="post" item={p} compact />
+            </>
+          )}
           {canDelete && (
             <Button size="sm" variant="ghost" leftIcon={Trash2} onClick={() => setConfirm(true)} className="text-danger-fg hover:bg-danger/10 hover:text-danger-fg" aria-label="Видалити оголошення">
               <span className="sr-only sm:not-sr-only">Видалити</span>
@@ -133,7 +129,6 @@ function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) 
         title="Видалити оголошення?"
         description={`«${p.title}» зникне з дошки.`}
       />
-      {!isMine && <ReportDialog post={p} open={reportOpen} onClose={() => setReportOpen(false)} onSent={() => setReported(true)} />}
     </Card>
   )
 }

@@ -1,5 +1,6 @@
 import { Check, Crown, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ReportButton } from '@/components/features/board/ReportDialog'
 import { Avatar, Badge, Card } from '@/components/ui'
 import { tone } from '@/constants/theme'
 import { PROJECT_STATUS } from '@/constants/projects'
@@ -78,6 +79,7 @@ export function ProjectCard({ project: p, isMember = false, linkState, to = `/pr
             </span>
           )}
         </div>
+        {to && <ReportButton kind="project" item={p} className="relative mt-2 self-end" compact />}
       </div>
     </Card>
   )

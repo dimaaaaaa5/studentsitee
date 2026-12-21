@@ -6,7 +6,9 @@ import { Badge, Button, Card, ChipGroup, ConfirmDialog, EmptyState, Skeleton } f
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
 import { deleteBoardPost } from '@/services/boardService'
-import { REPORT_REASONS, getReports, setReportStatus } from '@/services/reportService'
+import { deleteEvent } from '@/services/eventsService'
+import { deleteMyProject } from '@/services/projectsService'
+import { REPORT_REASONS, REPORT_TARGETS, getReports, setReportStatus } from '@/services/reportService'
 import { formatRelative } from '@/utils/date'
 
 const STATUS_OPTIONS = [
@@ -15,13 +17,17 @@ const STATUS_OPTIONS = [
   { value: 'dismissed', label: 'Відхилені' },
 ]
 
-function ReportCard({ r, onStatus, onDeletePost }) {
+const deleteTarget = { post: deleteBoardPost, project: deleteMyProject, event: deleteEvent }
+
+function ReportCard({ r, onStatus, onDelete }) {
+  const { target } = r
+  const label = REPORT_TARGETS[r.kind]
   const [confirm, setConfirm] = useState(false)
   return (
     <Card as="article" className="flex flex-col gap-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge tone="danger" icon={Flag}>
-          {REPORT_REASONS[r.reason] ?? r.reason}
+          Скарга на {label} · {REPORT_REASONS[r.reason] ?? r.reason}
         </Badge>
         <time dateTime={r.createdAt} className="text-xs text-subtle">
           {formatRelative(r.createdAt)}
@@ -37,19 +43,21 @@ function ReportCard({ r, onStatus, onDeletePost }) {
       </p>
 
       <div className="rounded-control border border-line p-3">
-        {r.post ? (
+        {target ? (
           <>
-            <p className="font-semibold break-words">{r.post.title}</p>
-            {r.post.text && <p className="mt-1 text-sm break-words whitespace-pre-line text-fg/90">{r.post.text}</p>}
-            <p className="mt-2 text-xs text-muted">
-              Автор:{' '}
-              <Link to={`/students/${r.post.ownerId}`} className="font-medium hover:underline">
-                {r.post.authorName}
-              </Link>
-            </p>
+            <p className="font-semibold break-words">{target.title}</p>
+            {target.text && <p className="mt-1 text-sm break-words whitespace-pre-line text-fg/90">{target.text}</p>}
+            {target.ownerId && (
+              <p className="mt-2 text-xs text-muted">
+                Автор:{' '}
+                <Link to={`/students/${target.ownerId}`} className="font-medium hover:underline">
+                  {target.authorName}
+                </Link>
+              </p>
+            )}
           </>
         ) : (
-          <p className="text-sm text-muted">Оголошення вже видалено.</p>
+          <p className="text-sm text-muted">Матеріал недоступний.</p>
         )}
       </div>
 
@@ -68,9 +76,9 @@ function ReportCard({ r, onStatus, onDeletePost }) {
             Повернути в нові
           </Button>
         )}
-        {r.post && (
+        {target && (
           <Button size="sm" variant="ghost" leftIcon={Trash2} onClick={() => setConfirm(true)} className="text-danger-fg hover:bg-danger/10 hover:text-danger-fg">
-            Видалити оголошення
+            Видалити {label}
           </Button>
         )}
       </div>
@@ -80,25 +88,26 @@ function ReportCard({ r, onStatus, onDeletePost }) {
         onClose={() => setConfirm(false)}
         onConfirm={() => {
           setConfirm(false)
-          onDeletePost()
+          onDelete()
         }}
-        title="Видалити оголошення?"
-        description="Оголошення зникне з дошки разом з усіма скаргами на нього."
+        title={`Видалити ${label}?`}
+        description={`«${target?.title}» буде видалено разом з усіма пов’язаними скаргами.`}
       />
     </Card>
   )
 }
 
-/** Скарги на оголошення Студ-дошки (лише для адміністрації). */
 export default function ReportsPage() {
   const { user } = useAuth()
+  return user.isStaff ? <ReportsQueue /> : <Navigate to="/" replace />
+}
+
+function ReportsQueue() {
   const [status, setStatus] = useState('new')
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
-  const { data, loading } = useAsync(() => getReports(status), `${status}:${version}`)
+  const { data, loading, error: loadError } = useAsync(() => getReports(status), `${status}:${version}`)
   const reload = () => setVersion((v) => v + 1)
-
-  if (!user.isStaff) return <Navigate to="/" replace />
 
   const act = async (action) => {
     setError('')
@@ -114,7 +123,7 @@ export default function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Скарги" description="Скарги студентів на оголошення Студ-дошки. Відгуки та ідеї надходять окремо." />
+      <PageHeader title="Скарги" description="Скарги студентів на оголошення Студ-дошки, проєкти та події." />
       <ChipGroup label="Статус" options={STATUS_OPTIONS} value={status} onChange={setStatus} className="mb-4" />
 
       {error && (
@@ -123,7 +132,9 @@ export default function ReportsPage() {
         </p>
       )}
 
-      {loading ? (
+      {loadError ? (
+        <p role="alert" className="text-sm text-danger-fg">{loadError.message}</p>
+      ) : loading ? (
         <div className="grid gap-4 @2xl:grid-cols-2">
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-48 rounded-card" />
@@ -131,7 +142,7 @@ export default function ReportsPage() {
         </div>
       ) : reports.length === 0 ? (
         <Card padding="none">
-          <EmptyState compact icon={Flag} title="Скарг немає" description="Тут з'являться скарги студентів на оголошення." />
+          <EmptyState compact icon={Flag} title="Скарг немає" description="Тут з'являться скарги студентів." />
         </Card>
       ) : (
         <div className="grid gap-4 @2xl:grid-cols-2">
@@ -140,7 +151,7 @@ export default function ReportsPage() {
               key={r.id}
               r={r}
               onStatus={(s) => act(() => setReportStatus(r.id, s))}
-              onDeletePost={() => act(() => deleteBoardPost(r.post.id))}
+              onDelete={() => act(() => deleteTarget[r.kind](r.target.id))}
             />
           ))}
         </div>

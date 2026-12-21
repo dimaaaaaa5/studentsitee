@@ -1,10 +1,27 @@
 import { useState } from 'react'
 import { Flag } from 'lucide-react'
 import { Button, ChipGroup, Field, Modal, Textarea } from '@/components/ui'
-import { REPORT_REASON_OPTIONS, createReport } from '@/services/reportService'
+import { useAuth } from '@/hooks/useAuth'
+import { REPORT_REASON_OPTIONS, REPORT_TARGETS, createReport } from '@/services/reportService'
 
-/** Діалог «Поскаржитись» на оголошення Студ-дошки. */
-export function ReportDialog({ post, open, onClose, onSent }) {
+export function ReportButton({ kind, item, className, compact = false }) {
+  const { user } = useAuth()
+  const [open, setOpen] = useState(false)
+  const [result, setResult] = useState('')
+  if (!user || !item.ownerId || item.ownerId === user.id || (kind === 'event' && item.type === 'deadline')) return null
+
+  const label = result || 'Поскаржитися'
+  return (
+    <>
+      <Button size="sm" variant="ghost" leftIcon={Flag} className={className} onClick={() => setOpen(true)} disabled={Boolean(result)} title={label}>
+        <span className={compact && !result ? 'sr-only sm:not-sr-only' : undefined}>{label}</span>
+      </Button>
+      {open && <ReportDialog kind={kind} item={item} onClose={() => setOpen(false)} onSent={setResult} />}
+    </>
+  )
+}
+
+export function ReportDialog({ kind, item, onClose, onSent }) {
   const [reason, setReason] = useState('spam')
   const [description, setDescription] = useState('')
   const [error, setError] = useState('')
@@ -16,13 +33,12 @@ export function ReportDialog({ post, open, onClose, onSent }) {
     setSaving(true)
     setError('')
     try {
-      await createReport({ postId: post.id, reason, description })
-      onSent()
+      await createReport({ kind, id: item.id, reason, description })
+      onSent('Скаргу надіслано')
       onClose()
-      setDescription('')
     } catch (err) {
       if (err.code === '23505') {
-        onSent()
+        onSent('Ви вже скаржилися')
         onClose()
       } else setError(err.message)
     } finally {
@@ -31,12 +47,19 @@ export function ReportDialog({ post, open, onClose, onSent }) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Поскаржитись на оголошення" description={`«${post.title}»`}>
+    <Modal open onClose={onClose} title={`Поскаржитися на ${REPORT_TARGETS[kind]}`} description={`«${item.title}»`}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Field id="report-reason" label="Причина">
           <ChipGroup label="Причина" options={REPORT_REASON_OPTIONS} value={reason} onChange={setReason} />
         </Field>
-        <Textarea label="Опис" rows={4} maxLength={500} placeholder="Що саме не так (необов’язково)" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Textarea
+          label="Опис"
+          rows={4}
+          maxLength={500}
+          placeholder={reason === 'other' ? 'Щонайменше 5 символів' : 'Що саме не так (необов’язково)'}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
         {error && (
           <p role="alert" className="text-sm text-danger-fg">
             {error}
