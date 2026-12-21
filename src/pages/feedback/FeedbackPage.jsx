@@ -62,8 +62,10 @@ export default function FeedbackPage() {
       setRating(0)
       setComment('')
       refresh()
-    } catch {
-      setError('Не вдалося підтвердити надсилання відгуку. Перевір з’єднання та спробуй ще раз.')
+    } catch (err) {
+      // Причини від бази (ліміт, повтор) показуємо як є, інакше — загальне повідомлення.
+      const fromDatabase = err?.cause && /Забагато|вже надсилали/.test(err.message)
+      setError(fromDatabase ? err.message : 'Не вдалося підтвердити надсилання відгуку. Перевір з’єднання та спробуй ще раз.')
     } finally {
       pending.current = false
       setSending(false)

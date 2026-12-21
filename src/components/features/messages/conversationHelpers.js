@@ -1,15 +1,22 @@
 import { findStudent } from '@/services/studentsService'
+import { plural } from '@/utils/format'
 
 /** Display info for a conversation (title, avatar source, online state). */
 export function describeConversation(c, online = new Set()) {
   if (c.type === 'group') {
     const members = c.participantIds.map(findStudent).filter(Boolean)
     const onlineCount = members.filter((m) => online.has(m.id)).length
-    return { title: c.title, members, isGroup: true, subtitle: `${members.length + 1} учасники${onlineCount ? ` · ${onlineCount} в мережі` : ''}` }
+    const count = members.length + 1
+    return {
+      title: c.title,
+      members,
+      isGroup: true,
+      subtitle: `${count} ${plural(count, ['учасник', 'учасники', 'учасників'])}${onlineCount ? ` · ${onlineCount} в мережі` : ''}`,
+    }
   }
   const s = findStudent(c.participantIds[0])
-  // Співрозмовника видалили з бази — розмова лишилася, але людини вже немає.
-  if (!s) return { title: 'Профіль видалено', members: [], isGroup: false, subtitle: 'користувача видалено', blocked: true }
+  // Співрозмовник видалив цю розмову у себе (або його акаунт видалено): писати вже нікому.
+  if (!s) return { title: 'Розмову завершено', members: [], isGroup: false, subtitle: 'співрозмовника вже немає в цій розмові', blocked: true }
   if (s.blockedAt) return { title: s.fullName, student: s, members: [s], isGroup: false, subtitle: 'профіль заблоковано', blocked: true }
   const isOnline = online.has(s.id)
   return {

@@ -1,6 +1,6 @@
 /**
- * Direct messages — tables conversations / conversation_members / messages.
- * New messages arrive live through Supabase Realtime.
+ * Direct and group messages — tables conversations / conversation_members / messages /
+ * message_reactions. New messages, reactions and group changes arrive live (Supabase Realtime).
  * In a conversation object, authorId 'me' marks the current student's messages.
  */
 import { supabase } from '@/lib/supabase'
@@ -9,9 +9,10 @@ import { PROFILE_COLUMNS, requireUserId } from './authService'
 import { createRemoteStore, dropRemoteStore, onStoresReset } from './createStore'
 import { rememberStudents } from './studentsService'
 
-const SELECT = `last_read_at, muted, conversation:conversations(id, type, title,
+const SELECT = `last_read_at, muted, conversation:conversations(id, type, title, created_by, created_at,
   conversation_members(user_id, last_read_at, profile:profiles(${PROFILE_COLUMNS})),
-  messages(id, author_id, text, sent_at, attachment_path, attachment_name, attachment_type, attachment_size))`
+  messages(id, author_id, text, sent_at, attachment_path, attachment_name, attachment_type, attachment_size,
+    message_reactions(user_id, emoji)))`
 
 const toMessage = (m, me) => ({
   id: m.id,
@@ -19,6 +20,8 @@ const toMessage = (m, me) => ({
   text: m.text,
   sentAt: m.sent_at,
   attachment: m.attachment_path ? { path: m.attachment_path, name: m.attachment_name, type: m.attachment_type, size: m.attachment_size } : undefined,
+  // [{ emoji, userId }] — хто яку реакцію поставив.
+  reactions: (m.message_reactions ?? []).map((r) => ({ emoji: r.emoji, userId: r.user_id })),
 })
 
 async function loadConversations(me) {
@@ -32,6 +35,9 @@ async function loadConversations(me) {
         id: c.id,
         type: c.type,
         title: c.title ?? undefined,
+        // Автор групи керує учасниками й назвою.
+        ownerId: c.created_by ?? undefined,
+        createdAt: c.created_at,
         participantIds: others.map((m) => m.user_id),
         // Коли співрозмовники востаннє читали розмову — для позначки «прочитано».
         readBy: Object.fromEntries(others.map((m) => [m.user_id, m.last_read_at])),
@@ -77,6 +83,26 @@ export function getConversationsStore(userId) {
         list.map((c) => (c.id === m.conversation_id && !c.messages.some((x) => x.id === m.id) ? { ...c, messages: [...c.messages, toMessage(m, userId)] } : c)),
       )
     })
+    // Реакції інших учасників (свої вже показані одразу).
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'message_reactions' }, ({ new: r }) => {
+      if (r.user_id === userId) return
+      store.set((list) => withReaction(list, r.message_id, r.emoji, r.user_id, true))
+    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'message_reactions' }, ({ old: r }) => {
+      if (!r?.message_id || r.user_id === userId) return
+      store.set((list) => withReaction(list, r.message_id, r.emoji, r.user_id, false))
+    })
+    // Мене додали до групи, хтось вийшов або прийшов — перечитуємо список.
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members' }, ({ eventType, new: m, old }) => {
+      if (eventType === 'UPDATE') return
+      const row = eventType === 'DELETE' ? old : m
+      const known = store.getSnapshot().some((c) => c.id === row?.conversation_id)
+      if (row?.user_id === userId || known) store.refresh().catch(() => {})
+    })
+    // Групу перейменували або змінився її автор.
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, ({ new: c }) => {
+      store.set((list) => list.map((x) => (x.id === c.id ? { ...x, title: c.title ?? undefined, ownerId: c.created_by ?? undefined } : x)))
+    })
     // Співрозмовник прочитав розмову — оновлюємо позначки «прочитано».
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversation_members' }, ({ new: m }) => {
       if (m.user_id === userId) return
@@ -87,13 +113,29 @@ export function getConversationsStore(userId) {
   return store
 }
 
+/** Adds or removes one reaction in the store. */
+function withReaction(list, messageId, emoji, reactorId, on) {
+  return list.map((c) => {
+    if (!c.messages.some((m) => m.id === messageId)) return c
+    return {
+      ...c,
+      messages: c.messages.map((m) => {
+        if (m.id !== messageId) return m
+        const rest = (m.reactions ?? []).filter((r) => !(r.emoji === emoji && r.userId === reactorId))
+        return { ...m, reactions: on ? [...rest, { emoji, userId: reactorId }] : rest }
+      }),
+    }
+  })
+}
+
 const lastMessage = (c) => c.messages.at(-1)
 
 export const unreadCount = (c) => c.messages.filter((m) => m.authorId !== 'me' && new Date(m.sentAt) > new Date(c.lastReadAt)).length
 export const totalUnread = (list) => list.reduce((n, c) => n + (c.muted ? 0 : unreadCount(c)), 0)
 
 /** Most recent activity first. */
-export const sortConversations = (list) => [...list].sort((a, b) => new Date(lastMessage(b)?.sentAt ?? 0) - new Date(lastMessage(a)?.sentAt ?? 0))
+const lastActivity = (c) => new Date(lastMessage(c)?.sentAt ?? c.createdAt ?? 0)
+export const sortConversations = (list) => [...list].sort((a, b) => lastActivity(b) - lastActivity(a))
 
 const update = (store, id, fn) => store.set((list) => list.map((c) => (c.id === id ? fn(c) : c)))
 
@@ -192,4 +234,66 @@ export async function openDirectConversation(store, studentId) {
   const id = await run(supabase.rpc('start_direct_conversation', { p_other_user: studentId }))
   if (!store.getSnapshot().some((c) => c.id === id)) await store.refresh()
   return id
+}
+
+// ---------- реакції ----------
+
+export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥']
+
+/** Puts or removes the current student's reaction. Shows at once, saved in the background. */
+export async function toggleReaction(store, conversationId, messageId, emoji) {
+  if (String(messageId).startsWith('tmp-')) return
+  const me = requireUserId()
+  const c = store.getSnapshot().find((x) => x.id === conversationId)
+  const m = c?.messages.find((x) => x.id === messageId)
+  if (!m) return
+  const on = !(m.reactions ?? []).some((r) => r.emoji === emoji && r.userId === me)
+  store.set((list) => withReaction(list, messageId, emoji, me, on))
+  try {
+    if (on) await run(supabase.from('message_reactions').insert({ message_id: messageId, emoji }))
+    else await run(supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', me).eq('emoji', emoji))
+  } catch (err) {
+    store.set((list) => withReaction(list, messageId, emoji, me, !on))
+    throw err
+  }
+}
+
+/** Groups the reactions of one message: [{ emoji, count, mine, userIds }]. */
+export function summarizeReactions(reactions = [], me) {
+  const byEmoji = new Map()
+  for (const r of reactions) {
+    const entry = byEmoji.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false, userIds: [] }
+    entry.count += 1
+    entry.userIds.push(r.userId)
+    if (r.userId === me) entry.mine = true
+    byEmoji.set(r.emoji, entry)
+  }
+  return [...byEmoji.values()]
+}
+
+// ---------- групи ----------
+
+export const MAX_GROUP_MEMBERS = 50
+
+/** Creates a group with a title and members. Returns its id. */
+export async function createGroup(store, title, memberIds) {
+  const id = await run(supabase.rpc('create_group_conversation', { p_title: title.trim(), p_members: memberIds }))
+  await store.refresh()
+  return id
+}
+
+/** Only the group owner can manage it (the database checks it). */
+export async function addGroupMembers(store, conversationId, memberIds) {
+  await run(supabase.rpc('add_group_members', { p_conversation: conversationId, p_members: memberIds }))
+  await store.refresh()
+}
+
+export async function removeGroupMember(store, conversationId, userId) {
+  await run(supabase.rpc('remove_group_member', { p_conversation: conversationId, p_user: userId }))
+  update(store, conversationId, (c) => ({ ...c, participantIds: c.participantIds.filter((id) => id !== userId) }))
+}
+
+export async function renameGroup(store, conversationId, title) {
+  await run(supabase.rpc('rename_group', { p_conversation: conversationId, p_title: title.trim() }))
+  update(store, conversationId, (c) => ({ ...c, title: title.trim() }))
 }

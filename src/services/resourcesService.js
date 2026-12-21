@@ -1,4 +1,5 @@
 import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
+import { formatStudyYear } from '@/constants/university'
 import { supabase } from '@/lib/supabase'
 import { run } from './api'
 import { getUserId } from './authService'
@@ -11,7 +12,7 @@ export const RESOURCE_SORTS = [
 
 export const COURSE_OPTIONS = [
   { value: 'all', label: 'Усі курси' },
-  ...[1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} курс` })),
+  ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: formatStudyYear(n) })),
 ]
 
 const fromRow = (r) => ({
@@ -167,7 +168,7 @@ export async function downloadOutline(r) {
   const text = [
     `# ${r.title}`,
     '',
-    `${RESOURCE_TYPES[r.type].single} · ${SUBJECTS[r.subject].label} · ${r.course} курс`,
+    `${RESOURCE_TYPES[r.type].single} · ${SUBJECTS[r.subject].label} · ${formatStudyYear(r.course)}`,
     `Автор: ${r.author} (${r.authorInfo})`,
     '',
     r.description,

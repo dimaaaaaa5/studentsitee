@@ -17,7 +17,7 @@ const iconButton = 'flex size-11 shrink-0 items-center justify-center rounded-co
  * Message input: auto-growing text, smileys, photo / file.
  * Enter sends, Shift+Enter adds a new line. onSend(text, file) may return a promise.
  */
-export function ChatComposer({ onSend, disabled = false, disabledText, placeholder = 'Написати повідомлення…', autoFocus, allowFiles = false, className }) {
+export function ChatComposer({ onSend, disabled = false, disabledText, placeholder = 'Повідомлення…', autoFocus, allowFiles = false, className }) {
   const [text, setText] = useState('')
   const [file, setFile] = useState(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
@@ -32,6 +32,8 @@ export function ChatComposer({ onSend, disabled = false, disabledText, placehold
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+    // Смуга прокрутки — лише коли текст не вміщається в 160 px.
+    el.style.overflowY = el.scrollHeight > 160 ? 'auto' : 'hidden'
   }
 
   const send = () => {
@@ -144,7 +146,7 @@ export function ChatComposer({ onSend, disabled = false, disabledText, placehold
           }}
           placeholder={placeholder}
           aria-label="Текст повідомлення"
-          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-control border border-line bg-field px-4 py-2.5 text-[0.9375rem] leading-snug text-fg placeholder:text-subtle hover:border-line-strong focus:border-primary focus:ring-4 focus:ring-primary/20 focus:outline-none disabled:opacity-60"
+          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none overflow-y-hidden rounded-control border border-line bg-field px-4 py-2.5 text-[0.9375rem] leading-snug text-fg placeholder:text-subtle hover:border-line-strong focus:border-primary focus:ring-4 focus:ring-primary/20 focus:outline-none disabled:opacity-60"
         />
         <button
           type="submit"

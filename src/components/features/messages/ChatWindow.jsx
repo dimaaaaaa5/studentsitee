@@ -3,7 +3,7 @@ import { ArrowLeft, Info, MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar, EmptyState, IconButton } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
-import { isReadByOthers, markRead, sendMessage } from '@/services/messagesService'
+import { isReadByOthers, markRead, REACTIONS, sendMessage, summarizeReactions, toggleReaction } from '@/services/messagesService'
 import { findStudent } from '@/services/studentsService'
 import { ChatComposer } from '../chat/ChatComposer'
 import { ChatMessageList } from '../chat/ChatMessageList'
@@ -38,6 +38,12 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
         isMine={(m) => m.authorId === 'me'}
         getAuthorName={info.isGroup ? (m) => authorName(m.authorId) : undefined}
         isRead={(m) => isReadByOthers(c, m)}
+        reactions={{
+          choices: REACTIONS,
+          summaryOf: (m) => summarizeReactions(m.reactions, user.id),
+          onToggle: (m, emoji) => toggleReaction(store, c.id, m.id, emoji).catch((err) => console.error(err)),
+          namesOf: (ids) => ids.map((id) => (id === user.id ? 'Ви' : authorName(id) || 'Студент')).join(', '),
+        }}
         renderAvatar={(m) => {
           if (m.authorId === 'me') return <Avatar name={user.fullName} src={user.avatarUrl} tone={user.avatarTone} size="xs" />
           const s = findStudent(m.authorId)

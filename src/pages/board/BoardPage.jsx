@@ -198,7 +198,7 @@ export default function BoardPage() {
       )}
 
       {loading ? (
-        <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-52 rounded-card" />
           ))}
@@ -217,7 +217,7 @@ export default function BoardPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
           {posts.map((p) => (
             <BoardCard
               key={p.id}

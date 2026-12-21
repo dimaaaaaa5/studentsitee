@@ -135,7 +135,7 @@ function ReportsQueue() {
       {loadError ? (
         <p role="alert" className="text-sm text-danger-fg">{loadError.message}</p>
       ) : loading ? (
-        <div className="grid gap-4 @2xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-48 rounded-card" />
           ))}
@@ -145,7 +145,7 @@ function ReportsQueue() {
           <EmptyState compact icon={Flag} title="Скарг немає" description="Тут з'являться скарги студентів." />
         </Card>
       ) : (
-        <div className="grid gap-4 @2xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           {reports.map((r) => (
             <ReportCard
               key={r.id}

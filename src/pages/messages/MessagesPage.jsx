@@ -10,7 +10,7 @@ import { Card, EmptyState, Modal } from '@/components/ui'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useOnlineIds } from '@/hooks/useOnline'
 import { useMessages } from '@/hooks/useMessages'
-import { deleteConversation, markUnread, openDirectConversation, toggleMute } from '@/services/messagesService'
+import { addGroupMembers, createGroup, deleteConversation, markUnread, openDirectConversation, removeGroupMember, renameGroup, toggleMute } from '@/services/messagesService'
 import { cn } from '@/utils/cn'
 
 /**
@@ -47,6 +47,9 @@ export default function MessagesPage() {
         setDetailsOpen(false)
         navigate('/messages', { replace: true })
       }}
+      onRename={(title) => renameGroup(store, conversation.id, title)}
+      onAddMembers={(ids) => addGroupMembers(store, conversation.id, ids)}
+      onRemoveMember={(id) => removeGroupMember(store, conversation.id, id)}
     />
   )
 
@@ -74,7 +77,7 @@ export default function MessagesPage() {
 
       {/* Details: side panel on wide screens, dialog otherwise */}
       {conversation && detailsOpen && wide && <aside className="w-80 shrink-0 border-l border-line">{renderDetails(false)}</aside>}
-      <Modal open={Boolean(conversation && detailsOpen && !wide)} onClose={() => setDetailsOpen(false)} title="Деталі розмови" bodyClassName="p-0">
+      <Modal open={Boolean(conversation && detailsOpen && !wide)} onClose={() => setDetailsOpen(false)} title={info?.isGroup ? 'Про групу' : 'Деталі розмови'} bodyClassName="p-0">
         {renderDetails(true)}
       </Modal>
 
@@ -84,6 +87,11 @@ export default function MessagesPage() {
         onSelect={async (studentId) => {
           setNewOpen(false)
           navigate(`/messages/${await openDirectConversation(store, studentId)}`)
+        }}
+        onCreateGroup={async (title, memberIds) => {
+          const id = await createGroup(store, title, memberIds)
+          setNewOpen(false)
+          navigate(`/messages/${id}`)
         }}
       />
     </Card>

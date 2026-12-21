@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { CAMPUSES, PAIR_TIMES } from '../data/campuses';
-import { supabase } from '../lib/supabase'; // <-- перевір точний шлях до вашого файлу з supabase
+import { supabase } from '../lib/supabase';
+import { useAuth } from '@/hooks/useAuth';
 import 'leaflet/dist/leaflet.css';
 
 const LVIV_BOUNDS = [
@@ -141,14 +142,12 @@ function AdminMapClick({ isAdmin, onRightClick }) {
 }
 
 export default function CampusMap() {
-  const isAdmin = true; // TODO: замінити на перевірку ролі з Supabase (user?.role === 'admin')
+  // Додавати й видаляти точки може лише адміністрація (база теж це перевіряє).
+  const { user } = useAuth();
+  const isAdmin = Boolean(user?.isStaff);
 
   const [customPlaces, setCustomPlaces] = useState([]);
 
-  const [deletedIds, setDeletedIds] = useState(() => {
-    const saved = localStorage.getItem('lp-deleted-places');
-    return saved ? JSON.parse(saved) : [];
-  });
 
   const [draftPin, setDraftPin] = useState(null);
   const [draftForm, setDraftForm] = useState({
@@ -159,7 +158,8 @@ export default function CampusMap() {
     customCategoryLabel: '',
   });
 
-  const allPlaces = [...CAMPUSES, ...customPlaces].filter((p) => !deletedIds.includes(p.id));
+  // Вбудовані корпуси (data/campuses.js) бачать усі й завжди; з бази — точки, додані адміністрацією.
+  const allPlaces = [...CAMPUSES, ...customPlaces];
 
   const [selectedCampus, setSelectedCampus] = useState(allPlaces[0] || CAMPUSES[0]);
   const [layerKey, setLayerKey] = useState('osm');
@@ -223,9 +223,10 @@ export default function CampusMap() {
     loadPlaces();
   }, []);
 
+  // Раніше «видалені» вбудовані корпуси ховалися лише в цьому браузері — повертаємо їх.
   useEffect(() => {
-    localStorage.setItem('lp-deleted-places', JSON.stringify(deletedIds));
-  }, [deletedIds]);
+    localStorage.removeItem('lp-deleted-places');
+  }, []);
 
   useEffect(() => {
     if (navigator.geolocation) {
@@ -318,8 +319,10 @@ export default function CampusMap() {
   };
 
   // Видалення мітки з Supabase
+  // Видаляються лише точки з бази; вбудовані корпуси видалити не можна.
   const handleDeletePin = async (place) => {
-    if (place.isCustom) {
+    if (!place.isCustom) return;
+    {
       const { error } = await supabase
         .from('campus_places')
         .delete()
@@ -332,8 +335,6 @@ export default function CampusMap() {
       }
 
       setCustomPlaces((prev) => prev.filter((item) => item.id !== place.id));
-    } else {
-      setDeletedIds((prev) => [...prev, place.id]);
     }
 
     const remaining = allPlaces.filter((item) => item.id !== place.id);
@@ -570,7 +571,7 @@ export default function CampusMap() {
                     </div>
                   )}
                   <div className="text-xs text-slate-700">{campus.address}</div>
-                  {isAdmin && (
+                  {isAdmin && campus.isCustom && (
                     <button
                       onClick={() => handleDeletePin(campus)}
                       className="mt-1.5 w-full py-1 px-2 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-medium transition"
@@ -651,7 +652,7 @@ export default function CampusMap() {
             </select>
           </div>
 
-          {isAdmin && (
+          {isAdmin && selectedCampus.isCustom && (
             <div className="flex gap-2 mb-3">
               <button
                 onClick={() => handleDeletePin(selectedCampus)}
@@ -659,15 +660,6 @@ export default function CampusMap() {
               >
                 🗑 Видалити мітку
               </button>
-              {deletedIds.length > 0 && (
-                <button
-                  onClick={() => setDeletedIds([])}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-xs transition"
-                  title="Відновити приховані стандартні корпуси"
-                >
-                  ↺ Відновити ({deletedIds.length})
-                </button>
-              )}
             </div>
           )}
 
