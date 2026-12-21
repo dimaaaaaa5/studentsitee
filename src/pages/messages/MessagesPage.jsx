@@ -77,7 +77,7 @@ export default function MessagesPage() {
 
       {/* Details: side panel on wide screens, dialog otherwise */}
       {conversation && detailsOpen && wide && <aside className="w-80 shrink-0 border-l border-line">{renderDetails(false)}</aside>}
-      <Modal open={Boolean(conversation && detailsOpen && !wide)} onClose={() => setDetailsOpen(false)} title="Деталі розмови" bodyClassName="p-0">
+      <Modal open={Boolean(conversation && detailsOpen && !wide)} onClose={() => setDetailsOpen(false)} title={info?.isGroup ? 'Про групу' : 'Деталі розмови'} bodyClassName="p-0">
         {renderDetails(true)}
       </Modal>
 

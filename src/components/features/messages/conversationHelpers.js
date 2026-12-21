@@ -15,8 +15,8 @@ export function describeConversation(c, online = new Set()) {
     }
   }
   const s = findStudent(c.participantIds[0])
-  // Співрозмовника видалили з бази — розмова лишилася, але людини вже немає.
-  if (!s) return { title: 'Профіль видалено', members: [], isGroup: false, subtitle: 'користувача видалено', blocked: true }
+  // Співрозмовник видалив цю розмову у себе (або його акаунт видалено): писати вже нікому.
+  if (!s) return { title: 'Розмову завершено', members: [], isGroup: false, subtitle: 'співрозмовника вже немає в цій розмові', blocked: true }
   if (s.blockedAt) return { title: s.fullName, student: s, members: [s], isGroup: false, subtitle: 'профіль заблоковано', blocked: true }
   const isOnline = online.has(s.id)
   return {

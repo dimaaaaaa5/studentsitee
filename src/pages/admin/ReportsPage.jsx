@@ -124,7 +124,7 @@ export default function ReportsPage() {
       )}
 
       {loading ? (
-        <div className="grid gap-4 @2xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-48 rounded-card" />
           ))}
@@ -134,7 +134,7 @@ export default function ReportsPage() {
           <EmptyState compact icon={Flag} title="Скарг немає" description="Тут з'являться скарги студентів на оголошення." />
         </Card>
       ) : (
-        <div className="grid gap-4 @2xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           {reports.map((r) => (
             <ReportCard
               key={r.id}

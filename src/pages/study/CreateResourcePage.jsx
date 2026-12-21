@@ -4,12 +4,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { BackLink, PageHeader } from '@/components/layout'
 import { Button, Card, ChipGroup, Field, Input, Select, Textarea } from '@/components/ui'
 import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
+import { STUDY_YEARS } from '@/constants/university'
 import { useAuth } from '@/hooks/useAuth'
 import { ACCEPTED_FILES, createResource, MAX_FILE_MB } from '@/services/resourcesService'
 import { cn } from '@/utils/cn'
 
 const SUBJECT_OPTIONS = Object.entries(SUBJECTS).map(([value, s]) => ({ value, label: s.label }))
-const COURSE_OPTIONS = [1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n} курс` }))
+// Як у профілі: 1–4 курс бакалаврату, 5–6 — 1–2 курс магістратури.
+const COURSE_OPTIONS = STUDY_YEARS
 
 /** Students add materials for themselves; staff can also add them for everyone. */
 export default function CreateResourcePage() {

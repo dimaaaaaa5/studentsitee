@@ -40,7 +40,8 @@ export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName,
                 <span className="rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted">{formatChatDay(new Date(m.sentAt))}</span>
               </li>
             )}
-            <li className={cn('group/msg flex max-w-[85%] items-end gap-2 animate-fade-up sm:max-w-[70%]', mine ? 'self-end' : 'self-start', firstInGroup && i > 0 && 'mt-2')}>
+            <li className={cn('group/msg flex max-w-[85%] flex-col animate-fade-up sm:max-w-[70%]', mine ? 'items-end self-end' : 'items-start self-start', firstInGroup && i > 0 && 'mt-2')}>
+              <div className="flex max-w-full items-end gap-2">
               {renderAvatar && <span className={cn('w-8 shrink-0', mine && 'order-last', !firstInGroup && 'invisible')}>{renderAvatar(m)}</span>}
               {canReact && (
                 <ReactionButton
@@ -50,7 +51,6 @@ export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName,
                   className={cn('self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-60', mine ? 'order-first' : 'order-last')}
                 />
               )}
-              <div className="min-w-0">
               <div className={cn('min-w-0 rounded-2xl px-3.5 py-2', mine ? cn('rounded-br-md', mineClassName) : 'rounded-bl-md bg-surface-2 text-fg')}>
                 {!mine && firstInGroup && getAuthorName?.(m) && <p className="mb-0.5 text-xs font-semibold text-link">{getAuthorName(m)}</p>}
                 {m.attachment && (
@@ -71,8 +71,12 @@ export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName,
                     ))}
                 </p>
               </div>
-              {canReact && <ReactionChips summary={reactions.summaryOf(m)} onToggle={(emoji) => reactions.onToggle(m, emoji)} namesOf={reactions.namesOf} mine={mine} />}
               </div>
+              {canReact && (
+                <div className={cn(renderAvatar && (mine ? 'pr-10' : 'pl-10'))}>
+                  <ReactionChips summary={reactions.summaryOf(m)} onToggle={(emoji) => reactions.onToggle(m, emoji)} namesOf={reactions.namesOf} mine={mine} />
+                </div>
+              )}
             </li>
           </Fragment>
         )

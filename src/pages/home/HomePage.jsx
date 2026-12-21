@@ -49,7 +49,7 @@ export default function HomePage() {
       <div className="flex flex-col gap-5">
         <WelcomeBanner name={user.firstNameVocative ?? user.firstName} eventsToday={eventsToday} unread={unreadCount} />
         <QuickLinks />
-        <div className="grid gap-5 @xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 @xl:grid-cols-2">
           <LatestAnnouncements />
           <UpcomingEvents />
         </div>

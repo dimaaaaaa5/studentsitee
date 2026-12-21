@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Badge, Card } from '@/components/ui'
 import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
 import { tone as getTone } from '@/constants/theme'
+import { formatStudyYear } from '@/constants/university'
 import { useActivity } from '@/hooks/useActivity'
 import { cn } from '@/utils/cn'
 import { ResourceAvailability } from './ResourceAvailability'
@@ -41,7 +42,7 @@ export function ResourceCard({ resource: r, linkState }) {
       </div>
       {r.author && <p className="mt-2 truncate text-sm text-muted">{r.author}</p>}
       <p className="mt-0.5 text-sm text-subtle">
-        {SUBJECTS[r.subject].label} · {r.course} курс
+        {SUBJECTS[r.subject].label} · {formatStudyYear(r.course)}
       </p>
       <div className="mt-auto flex items-center justify-between gap-2 pt-4">
         <ResourceAvailability resource={r} reserved={isReserved(r.id)} />

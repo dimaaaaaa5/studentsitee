@@ -14,7 +14,7 @@ export function RecentProjects() {
   return (
     <SectionCard title="Нові проєкти" to="/projects">
       {loading ? (
-        <div className="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
           {[0, 1].map((i) => (
             <SkeletonCard key={i} className="[&>div:first-child]:h-2" />
           ))}
@@ -22,7 +22,7 @@ export function RecentProjects() {
       ) : data.length === 0 ? (
         <EmptyState compact icon={FolderKanban} title="Проєктів поки немає" />
       ) : (
-        <ul className="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @3xl:grid-cols-3">
           {data.map((p, i) => (
             // In the 2-column range the 3rd card would sit alone, so it's hidden there ("Усі" shows everything).
             <li key={p.id} className={cn(i === 2 && '@xl:hidden @3xl:block')}>

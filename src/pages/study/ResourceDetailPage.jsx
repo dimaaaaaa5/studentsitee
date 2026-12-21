@@ -9,6 +9,7 @@ import { MetaList } from '@/components/widgets/MetaList'
 import { SectionCard } from '@/components/widgets/SectionCard'
 import { RESOURCE_TYPES, SUBJECTS } from '@/constants/categories'
 import { tone as getTone } from '@/constants/theme'
+import { formatStudyYear } from '@/constants/university'
 import { useActivity } from '@/hooks/useActivity'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
@@ -97,7 +98,7 @@ function Related({ resource }) {
       ) : (
         <ul className="-mx-2 flex flex-col gap-1">
           {data.map((r) => (
-            <AccentListItem key={r.id} tone={RESOURCE_TYPES[r.type].tone} title={r.title} meta={`${RESOURCE_TYPES[r.type].single} · ${r.course} курс`} onClick={() => open('resource', r.id)} />
+            <AccentListItem key={r.id} tone={RESOURCE_TYPES[r.type].tone} title={r.title} meta={`${RESOURCE_TYPES[r.type].single} · ${formatStudyYear(r.course)}`} onClick={() => open('resource', r.id)} />
           ))}
         </ul>
       )}
@@ -151,7 +152,7 @@ export default function ResourceDetailPage() {
         <MetaList
           items={[
             (r.author || r.authorInfo) && { icon: UserRound, label: [r.author, r.authorInfo].filter(Boolean).join(' — ') },
-            { icon: GraduationCap, label: `${SUBJECTS[r.subject].label}, ${r.course} курс` },
+            { icon: GraduationCap, label: `${SUBJECTS[r.subject].label}, ${formatStudyYear(r.course)}` },
             r.format && { icon: FileText, label: r.pages ? `${r.format}, ${r.pages} с.` : r.format },
             r.level && { icon: Layers, label: `Рівень: ${r.level}` },
             r.shelf && { icon: MapPin, label: r.shelf },
@@ -179,7 +180,7 @@ export default function ResourceDetailPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={type.tone}>{type.single}</Badge>
                   <Badge variant="outline">{SUBJECTS[r.subject].label}</Badge>
-                  <Badge variant="outline">{r.course} курс</Badge>
+                  <Badge variant="outline">{formatStudyYear(r.course)}</Badge>
                   {r.visibility === 'private' && (
                     <Badge variant="outline" icon={Lock}>
                       Лише для вас
