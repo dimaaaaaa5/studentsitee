@@ -13,9 +13,11 @@
     "@fontsource-variable/onest": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "clsx": "^2.1.1",
+    "leaflet": "^1.9.4",
     "lucide-react": "^1.71.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0",
     "react-router-dom": "^7.18.5",
     "tailwind-merge": "^3.7.0"
   },

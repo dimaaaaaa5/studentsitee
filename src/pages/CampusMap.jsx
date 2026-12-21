@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { CAMPUSES, PAIR_TIMES } from '../data/campuses';
-import { supabase } from '../lib/supabase'; // <-- перевір точний шлях до вашого файлу з supabase
+import { supabase } from '../lib/supabase';
+import { useAuth } from '@/hooks/useAuth';
 import 'leaflet/dist/leaflet.css';
 
 const LVIV_BOUNDS = [
@@ -141,7 +142,9 @@ function AdminMapClick({ isAdmin, onRightClick }) {
 }
 
 export default function CampusMap() {
-  const isAdmin = true; // TODO: замінити на перевірку ролі з Supabase (user?.role === 'admin')
+  // Додавати й видаляти точки може лише адміністрація (база теж це перевіряє).
+  const { user } = useAuth();
+  const isAdmin = Boolean(user?.isStaff);
 
   const [customPlaces, setCustomPlaces] = useState([]);
 
