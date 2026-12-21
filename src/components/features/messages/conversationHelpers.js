@@ -1,11 +1,18 @@
 import { findStudent } from '@/services/studentsService'
+import { plural } from '@/utils/format'
 
 /** Display info for a conversation (title, avatar source, online state). */
 export function describeConversation(c, online = new Set()) {
   if (c.type === 'group') {
     const members = c.participantIds.map(findStudent).filter(Boolean)
     const onlineCount = members.filter((m) => online.has(m.id)).length
-    return { title: c.title, members, isGroup: true, subtitle: `${members.length + 1} учасники${onlineCount ? ` · ${onlineCount} в мережі` : ''}` }
+    const count = members.length + 1
+    return {
+      title: c.title,
+      members,
+      isGroup: true,
+      subtitle: `${count} ${plural(count, ['учасник', 'учасники', 'учасників'])}${onlineCount ? ` · ${onlineCount} в мережі` : ''}`,
+    }
   }
   const s = findStudent(c.participantIds[0])
   // Співрозмовника видалили з бази — розмова лишилася, але людини вже немає.

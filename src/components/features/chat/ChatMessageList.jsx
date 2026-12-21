@@ -4,6 +4,7 @@ import { Check, CheckCheck, Clock } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import { dayKey, formatChatDay, formatTime } from '@/utils/date'
 import { MessageAttachment } from './MessageAttachment'
+import { ReactionButton, ReactionChips } from './MessageReactions'
 import { TypingIndicator } from './TypingIndicator'
 
 /**
@@ -12,9 +13,10 @@ import { TypingIndicator } from './TypingIndicator'
  *  - renderAvatar(m): avatar next to a message (first in a group), on both sides
  *  - getAuthorName(m): shown above others' messages (group chats)
  *  - isRead(m): own message was read (two ticks)
+ *  - reactions: { choices, summaryOf(m), onToggle(m, emoji), namesOf(userIds) } — optional
  *  - mineClassName: colour of own bubbles
  */
-export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName, isRead, typing, typingLabel, mineClassName = 'bg-primary text-primary-fg', empty, className }) {
+export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName, isRead, reactions, typing, typingLabel, mineClassName = 'bg-primary text-primary-fg', empty, className }) {
   const endRef = useRef(null)
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName,
         const mine = isMine(m)
         const newDay = !prev || dayKey(prev.sentAt) !== dayKey(m.sentAt)
         const firstInGroup = newDay || !prev || isMine(prev) !== mine || prev.authorId !== m.authorId
+        const canReact = reactions && !m.sending
         return (
           <Fragment key={m.id}>
             {newDay && (
@@ -37,8 +40,17 @@ export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName,
                 <span className="rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted">{formatChatDay(new Date(m.sentAt))}</span>
               </li>
             )}
-            <li className={cn('flex max-w-[85%] items-end gap-2 animate-fade-up sm:max-w-[70%]', mine ? 'self-end' : 'self-start', firstInGroup && i > 0 && 'mt-2')}>
+            <li className={cn('group/msg flex max-w-[85%] items-end gap-2 animate-fade-up sm:max-w-[70%]', mine ? 'self-end' : 'self-start', firstInGroup && i > 0 && 'mt-2')}>
               {renderAvatar && <span className={cn('w-8 shrink-0', mine && 'order-last', !firstInGroup && 'invisible')}>{renderAvatar(m)}</span>}
+              {canReact && (
+                <ReactionButton
+                  choices={reactions.choices}
+                  mine={mine}
+                  onPick={(emoji) => reactions.onToggle(m, emoji)}
+                  className={cn('self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-60', mine ? 'order-first' : 'order-last')}
+                />
+              )}
+              <div className="min-w-0">
               <div className={cn('min-w-0 rounded-2xl px-3.5 py-2', mine ? cn('rounded-br-md', mineClassName) : 'rounded-bl-md bg-surface-2 text-fg')}>
                 {!mine && firstInGroup && getAuthorName?.(m) && <p className="mb-0.5 text-xs font-semibold text-link">{getAuthorName(m)}</p>}
                 {m.attachment && (
@@ -58,6 +70,8 @@ export function ChatMessageList({ messages, isMine, renderAvatar, getAuthorName,
                       <Check className="size-3" role="img" aria-label="Надіслано" />
                     ))}
                 </p>
+              </div>
+              {canReact && <ReactionChips summary={reactions.summaryOf(m)} onToggle={(emoji) => reactions.onToggle(m, emoji)} namesOf={reactions.namesOf} mine={mine} />}
               </div>
             </li>
           </Fragment>
