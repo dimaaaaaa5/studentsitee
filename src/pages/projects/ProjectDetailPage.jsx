@@ -3,6 +3,7 @@ import { CalendarDays, Clock, Crown, FolderKanban, LogOut, Search, Trash2, UserP
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BackLink, ContentWithAside } from '@/components/layout'
 import { MemberList } from '@/components/features/projects/MemberList'
+import { ReportButton } from '@/components/features/board/ReportDialog'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, Select, Skeleton } from '@/components/ui'
 import { MetaList } from '@/components/widgets/MetaList'
 import { tone as getTone } from '@/constants/theme'
@@ -152,7 +153,10 @@ export default function ProjectDetailPage() {
               </div>
               <h1 className="mt-4 text-title break-words">{project.title}</h1>
               <p className="mt-3 text-lg leading-relaxed break-words text-muted">{project.description}</p>
-              <div className="mt-6">{isOwner ? <OwnerControls project={project} /> : joinAction}</div>
+              <div className="mt-6">
+                {isOwner ? <OwnerControls project={project} /> : joinAction}
+                <ReportButton key={project.id} kind="project" item={project} />
+              </div>
             </div>
           </Card>
 

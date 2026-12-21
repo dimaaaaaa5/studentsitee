@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { CalendarClock, Flag, MapPin, MessageSquare, Plus, Send, StickyNote, Trash2 } from 'lucide-react'
+import { CalendarClock, MapPin, MessageSquare, Plus, Send, StickyNote, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ReportDialog } from '@/components/features/board/ReportDialog'
+import { ReportButton } from '@/components/features/board/ReportDialog'
 import { PageHeader } from '@/components/layout'
 import { Avatar, Badge, Button, IconButton, Card, Chip, ChipGroup, ConfirmDialog, EmptyState, Field, Input, Modal, Skeleton, Textarea } from '@/components/ui'
 import { MetaList } from '@/components/widgets/MetaList'
@@ -77,8 +77,6 @@ function NewPostModal({ open, onClose, onCreated }) {
 
 function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) {
   const cat = BOARD_CATEGORIES[p.category] ?? BOARD_CATEGORIES.other
-  const [reportOpen, setReportOpen] = useState(false)
-  const [reported, setReported] = useState(false)
   const [confirm, setConfirm] = useState(false)
   return (
     <Card as="article" className="flex flex-col p-5 animate-fade-up">
@@ -111,17 +109,7 @@ function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) 
               Написати
             </Button>
           )}
-          {!isMine && (
-            <IconButton
-              icon={Flag}
-              label={reported ? 'Скаргу надіслано' : 'Поскаржитись на оголошення'}
-              title={reported ? 'Скаргу надіслано' : 'Поскаржитись'}
-              variant="ghost"
-              size="sm"
-              onClick={() => setReportOpen(true)}
-              disabled={reported}
-            />
-          )}
+          {!isMine && <ReportButton kind="post" item={p} iconOnly />}
           {canDelete && (
             <IconButton
               icon={Trash2}
@@ -146,7 +134,6 @@ function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) 
         title="Видалити оголошення?"
         description={`«${p.title}» зникне з дошки.`}
       />
-      {!isMine && <ReportDialog post={p} open={reportOpen} onClose={() => setReportOpen(false)} onSent={() => setReported(true)} />}
     </Card>
   )
 }

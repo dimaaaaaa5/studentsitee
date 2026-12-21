@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ReportButton } from '@/components/features/board/ReportDialog'
 import { CalendarDays, Check, Clock, MapPin, Trash2, UserRound, Users } from 'lucide-react'
 import { Badge, Button, ConfirmDialog } from '@/components/ui'
 import { usePreview } from '@/hooks/usePreview'
@@ -59,6 +60,7 @@ export function EventPreview({ item }) {
           </Button>
         )}
         {isPast && <p className="mt-6 text-sm text-subtle">Подія вже відбулася.</p>}
+        <ReportButton kind="event" item={item} className="mt-3" />
         {canDelete && (
           <>
             <Button variant="ghost" leftIcon={Trash2} onClick={() => setConfirm(true)} className="mt-3 ml-2 text-danger-fg hover:bg-danger/10 hover:text-danger-fg">
