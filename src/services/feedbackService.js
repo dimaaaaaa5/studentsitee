@@ -91,3 +91,9 @@ export async function updateFeedback(entry, { status, reply }) {
   }
   return { ...entry, status: row.status, reply: row.reply, repliedAt: row.replied_at }
 }
+
+/** Staff only (the database checks it). */
+export async function deleteFeedback(id) {
+  const deleted = await run(supabase.from('feedback').delete().eq('id', id).select('id'))
+  if (!deleted.length) throw new Error('Не вдалося видалити відгук. Можливо, його вже видалено.')
+}

@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
-import { Reply } from 'lucide-react'
+import { Reply, Trash2 } from 'lucide-react'
 import { Navigate } from 'react-router-dom'
 import { FeedbackCard } from '@/components/features/feedback/FeedbackCard'
 import { RaccoonIcon } from '@/components/features/feedback/RaccoonIcon'
 import { PageHeader } from '@/components/layout'
-import { Button, Card, EmptyState, Select, Skeleton, Textarea } from '@/components/ui'
+import { Button, Card, ConfirmDialog, EmptyState, Select, Skeleton, Textarea } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
-import { FEEDBACK_STATUSES, getFeedback, updateFeedback } from '@/services/feedbackService'
+import { deleteFeedback, FEEDBACK_STATUSES, getFeedback, updateFeedback } from '@/services/feedbackService'
 
 const SCORES = [1, 2, 3, 4, 5]
 const RATING_FILTERS = [
@@ -16,6 +16,43 @@ const RATING_FILTERS = [
   { value: 'unrated', label: 'Без оцінки' },
 ]
 const STATUS_FILTERS = [{ value: 'all', label: 'Усі' }, ...FEEDBACK_STATUSES]
+
+/** Staff can delete a feedback entry (spam, insults). */
+function DeleteFeedback({ entry, onDeleted }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <>
+      <Button variant="ghost" size="sm" leftIcon={Trash2} onClick={() => setOpen(true)} className="self-start text-danger-fg hover:bg-danger/10 hover:text-danger-fg">
+        Видалити відгук
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => {
+          setOpen(false)
+          setError('')
+        }}
+        onConfirm={async () => {
+          try {
+            await deleteFeedback(entry.id)
+            setOpen(false)
+            onDeleted(entry.id)
+          } catch (err) {
+            setError(err.message)
+          }
+        }}
+        title="Видалити відгук?"
+        description={`Відгук${entry.author ? ` від ${entry.author}` : ''} буде видалено без можливості відновлення. Автор більше не бачитиме його в «Моїх відгуках».`}
+      >
+        {error && (
+          <p role="alert" className="text-sm text-danger-fg">
+            {error}
+          </p>
+        )}
+      </ConfirmDialog>
+    </>
+  )
+}
 
 function FeedbackEditor({ entry, onSaved, onReload, onStart, saved }) {
   const [editing, setEditing] = useState(false)
@@ -101,12 +138,14 @@ function FeedbackList() {
   const [status, setStatus] = useState('all')
   const [updates, setUpdates] = useState({})
   const [savedId, setSavedId] = useState(null)
+  const [deletedIds, setDeletedIds] = useState([])
   const [version, setVersion] = useState(0)
   const { data: initial, loading, error } = useAsync(getFeedback, version)
 
   function reload() {
     setUpdates({})
     setSavedId(null)
+    setDeletedIds([])
     setVersion((current) => current + 1)
   }
 
@@ -134,7 +173,7 @@ function FeedbackList() {
     )
   }
 
-  const entries = initial.map((entry) => updates[entry.id] ?? entry)
+  const entries = initial.filter((entry) => !deletedIds.includes(entry.id)).map((entry) => updates[entry.id] ?? entry)
   const rated = entries.filter((entry) => entry.rating != null)
   const average = rated.length ? rated.reduce((sum, entry) => sum + entry.rating, 0) / rated.length : null
   const filtered = entries.filter((entry) =>
@@ -183,6 +222,7 @@ function FeedbackList() {
             onSaved={handleSaved}
             onReload={reload}
           />
+          <DeleteFeedback entry={entry} onDeleted={(id) => setDeletedIds((current) => [...current, id])} />
         </FeedbackCard>
       ))}
     </div>
@@ -197,7 +237,7 @@ export default function FeedbackPage() {
     <div className="max-w-3xl">
       <PageHeader
         title="Відгуки спільноти"
-        description="Відповідайте на відгуки та змінюйте їхній статус. Автор бачить відповідь і статус у розділі «Мої відгуки»."
+        description="Відповідайте на відгуки, змінюйте їхній статус або видаляйте спам. Автор бачить відповідь і статус у розділі «Мої відгуки»."
       />
       <FeedbackList key={user.id} />
     </div>
