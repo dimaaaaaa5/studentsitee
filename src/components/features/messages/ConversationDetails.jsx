@@ -6,6 +6,7 @@ import { formatStudyYear, getInstitute } from '@/constants/university'
 import { useAuth } from '@/hooks/useAuth'
 import { MAX_GROUP_MEMBERS } from '@/services/messagesService'
 import { ConversationAvatar } from './ConversationAvatar'
+import { GroupArchive } from '../chat/GroupArchive'
 import { StudentPicker } from './StudentPicker'
 
 function RenameGroup({ title, onRename }) {
@@ -160,7 +161,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
           )}
         </section>
       )}
-
+      <GroupArchive messages={conversation.messages} />
       <div className="mt-auto flex flex-col gap-1 border-t border-line p-3">
         <Button variant="ghost" leftIcon={conversation.muted ? Bell : BellOff} onClick={onToggleMute} className="justify-start">
           {conversation.muted ? 'Увімкнути сповіщення' : 'Вимкнути сповіщення'}
