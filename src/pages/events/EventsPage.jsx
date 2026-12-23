@@ -6,7 +6,7 @@ import { CalendarMonth } from '@/components/features/events/CalendarMonth'
 import { CalendarWeek } from '@/components/features/events/CalendarWeek'
 import { CreateEventModal } from '@/components/features/events/CreateEventModal'
 import { EventCard } from '@/components/features/events/EventCard'
-import { Button, Card, Chip, ChipGroup, EmptyState, IconButton } from '@/components/ui'
+import { Button, Card, Chip, EmptyState, IconButton, Select } from '@/components/ui'
 import { AccentListItem } from '@/components/widgets/AccentListItem'
 import { SearchField } from '@/components/widgets/SearchField'
 import { EVENT_TYPES, toOptions } from '@/constants/categories'
@@ -152,12 +152,12 @@ export default function EventsPage() {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 @2xl:flex-row">
           <SearchField value={q} onChange={setQ} placeholder="Пошук подій…" label="Пошук подій" className="flex-1" />
+          <Select label="Тип події" options={TYPE_OPTIONS} value={type} onChange={setType} />
           <Chip active={mine === '1'} onClick={() => setMine(mine === '1' ? '' : '1')} className="h-11 rounded-control px-4">
             Мої події
             <span className="rounded-full bg-black/15 px-1.5 text-xs font-bold">{goingEvents.length + myEvents.filter((e) => e.ownerId === user.id).length}</span>
           </Chip>
         </div>
-        <ChipGroup label="Типи подій" options={TYPE_OPTIONS} value={type} onChange={setType} />
 
         <Card padding="sm" className="sm:p-5">
           {/* Toolbar */}
