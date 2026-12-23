@@ -163,7 +163,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
         </section>
       )}
       <GroupArchive messages={conversation.messages} />
-      {info.isGroup && <AnonymousQuestions conversationId={conversation.id} />}
+      {info.isGroup && <AnonymousQuestions conversationId={conversation.id} members={info.members} canManage={isOwner || user.isStaff} />}
       <div className="mt-auto flex flex-col gap-1 border-t border-line p-3">
         <Button variant="ghost" leftIcon={conversation.muted ? Bell : BellOff} onClick={onToggleMute} className="justify-start">
           {conversation.muted ? 'Увімкнути сповіщення' : 'Вимкнути сповіщення'}
