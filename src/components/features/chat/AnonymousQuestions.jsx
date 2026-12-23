@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { EyeOff } from 'lucide-react'
 import { Button, Modal, Textarea } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
-import { askAnonymousQuestion, getAnonymousQuestions, getGroupStarosta, setGroupStarosta } from '@/services/anonymousService'
+import { chooseGroupStarosta, useGroupStarosta } from '@/hooks/useGroupStarosta'
+import { askAnonymousQuestion, getAnonymousQuestions } from '@/services/anonymousService'
 import { formatDayMonth } from '@/utils/date'
 
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString()
@@ -11,7 +12,7 @@ const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateStrin
 export function AnonymousQuestions({ conversationId, members = [], canManage = false }) {
   const { user } = useAuth()
   const [items, setItems] = useState([])
-  const [starostaId, setStarostaId] = useState(null)
+  const starostaId = useGroupStarosta(conversationId)
   const [choosing, setChoosing] = useState(false)
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
@@ -24,8 +25,7 @@ export function AnonymousQuestions({ conversationId, members = [], canManage = f
 
   useEffect(() => {
     load()
-    getGroupStarosta(conversationId).then(setStarostaId).catch(() => {})
-  }, [load, conversationId])
+  }, [load])
 
   const isStarosta = Boolean(user?.id) && starostaId === user.id
   const starostaName = starostaId === user?.id ? 'Ви' : members.find((m) => m.id === starostaId)?.fullName
@@ -33,8 +33,7 @@ export function AnonymousQuestions({ conversationId, members = [], canManage = f
   const chooseStarosta = async (id) => {
     setError('')
     try {
-      await setGroupStarosta(conversationId, id)
-      setStarostaId(id)
+      await chooseGroupStarosta(conversationId, id)
       setChoosing(false)
     } catch (err) {
       setError(err.message)

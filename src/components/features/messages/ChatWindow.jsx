@@ -3,6 +3,7 @@ import { ArrowLeft, Info, MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar, EmptyState, IconButton } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
+import { useGroupStarosta } from '@/hooks/useGroupStarosta'
 import { isReadByOthers, markRead, REACTIONS, sendMessage, summarizeReactions, toggleReaction } from '@/services/messagesService'
 import { findStudent } from '@/services/studentsService'
 import { ChatComposer } from '../chat/ChatComposer'
@@ -15,6 +16,7 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
   // «друкує…» з'явиться, коли бекенд надсилатиме подію набору тексту (WebSocket).
   const typingId = null
   const { user } = useAuth()
+  const starostaId = useGroupStarosta(info.isGroup ? c.id : null)
 
   // Opening a conversation (and new messages arriving while it is open) marks it read.
   useEffect(() => {
@@ -37,6 +39,7 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
         messages={c.messages}
         isMine={(m) => m.authorId === 'me'}
         getAuthorName={info.isGroup ? (m) => authorName(m.authorId) : undefined}
+        getAuthorTag={info.isGroup ? (m) => (m.authorId === starostaId ? 'староста' : undefined) : undefined}
         isRead={(m) => isReadByOthers(c, m)}
         reactions={{
           choices: REACTIONS,

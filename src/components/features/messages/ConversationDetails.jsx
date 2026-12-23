@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, ConfirmDialog, IconButton, Input, Modal } from '@/components/ui'
 import { formatStudyYear, getInstitute } from '@/constants/university'
 import { useAuth } from '@/hooks/useAuth'
+import { useGroupStarosta } from '@/hooks/useGroupStarosta'
 import { MAX_GROUP_MEMBERS } from '@/services/messagesService'
 import { ConversationAvatar } from './ConversationAvatar'
 import { AnonymousQuestions } from '../chat/AnonymousQuestions'
@@ -86,6 +87,7 @@ function AddMembersModal({ open, onClose, exclude, room, onAdd }) {
 /** Side panel / sheet with participant info and conversation actions. */
 export function ConversationDetails({ conversation, info, onClose, showHeader = true, onToggleMute, onMarkUnread, onDelete, onRename, onAddMembers, onRemoveMember }) {
   const { user } = useAuth()
+  const starostaId = useGroupStarosta(info.isGroup ? conversation.id : null)
   const [confirm, setConfirm] = useState(false)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState(null)
@@ -142,6 +144,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
             <li className="flex items-center gap-2.5 p-1.5 text-sm font-medium">
               <Avatar name={user.fullName} src={user.avatarUrl} tone={user.avatarTone} size="xs" />
               <span className="flex-1">Ви</span>
+              {starostaId === user.id && <span className="text-xs font-medium text-muted">староста</span>}
               {isOwner && <Crown className="size-4 text-amber-fg" role="img" aria-label="Автор групи" />}
             </li>
             {info.members.map((m) => (
@@ -149,6 +152,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
                 <Link to={`/students/${m.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1.5 text-sm font-medium hover:bg-surface-2">
                   <Avatar name={m.fullName} src={m.avatarUrl} tone={m.avatarTone} size="xs" />
                   <span className="truncate">{m.fullName}</span>
+                  {starostaId === m.id && <span className="ml-auto shrink-0 text-xs font-medium text-muted">староста</span>}
                   {conversation.ownerId === m.id && <Crown className="size-4 shrink-0 text-amber-fg" role="img" aria-label="Автор групи" />}
                 </Link>
                 {isOwner && <IconButton icon={UserMinus} label={`Прибрати ${m.fullName}`} variant="ghost" size="sm" onClick={() => setRemoving(m)} />}
