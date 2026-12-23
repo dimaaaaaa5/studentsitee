@@ -15,8 +15,12 @@ export const getAnonymousQuestions = (conversationId) =>
 export const askAnonymousQuestion = (conversationId, text) =>
   run(supabase.rpc('ask_anonymous_question', { p_conversation: conversationId, p_text: text.trim() }))
 
-/** Чи має користувач тег «староста». */
-export async function getIsStarosta(userId) {
-  const rows = await run(supabase.from('starostas').select('user_id').eq('user_id', userId).limit(1))
-  return rows.length > 0
+/** Id старости групи (або null). */
+export async function getGroupStarosta(conversationId) {
+  const rows = await run(supabase.from('conversations').select('starosta_id').eq('id', conversationId).limit(1))
+  return rows[0]?.starosta_id ?? null
 }
+
+/** Призначити старосту (userId = null — зняти). Лише автор групи або адміністрація. */
+export const setGroupStarosta = (conversationId, userId) =>
+  run(supabase.rpc('set_group_starosta', { p_conversation: conversationId, p_user: userId }))
