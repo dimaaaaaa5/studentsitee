@@ -8,8 +8,9 @@ import { run } from './api'
 import { PROFILE_COLUMNS, requireUserId } from './authService'
 import { createRemoteStore, dropRemoteStore, onStoresReset } from './createStore'
 import { rememberStudents } from './studentsService'
+import { fileToAvatarDataUrl } from '@/utils/image'
 
-const SELECT = `last_read_at, muted, conversation:conversations(id, type, title, created_by, created_at,
+const SELECT = `last_read_at, muted, conversation:conversations(id, type, title, created_by, created_at, avatar_url,
   conversation_members(user_id, last_read_at, profile:profiles(${PROFILE_COLUMNS})),
   messages(id, author_id, text, sent_at, attachment_path, attachment_name, attachment_type, attachment_size,
     message_reactions(user_id, emoji)))`
@@ -25,7 +26,10 @@ const toMessage = (m, me) => ({
 })
 
 async function loadConversations(me) {
-  const rows = await run(supabase.from('conversation_members').select(SELECT).eq('user_id', me))
+  let res = await supabase.from('conversation_members').select(SELECT).eq('user_id', me)
+  // Поки міграцію з іконками груп не запущено, колонки avatar_url немає: читаємо чати без неї.
+  if (res.error?.code === '42703') res = await supabase.from('conversation_members').select(SELECT.replace(' avatar_url,', '')).eq('user_id', me)
+  const rows = await run(res)
   return rows
     .filter((r) => r.conversation)
     .map(({ last_read_at, muted, conversation: c }) => {
@@ -37,6 +41,8 @@ async function loadConversations(me) {
         title: c.title ?? undefined,
         // Автор групи керує учасниками й назвою.
         ownerId: c.created_by ?? undefined,
+        // Іконка групи (публічне фото з bucket «avatars»).
+        avatarUrl: c.avatar_url ?? undefined,
         createdAt: c.created_at,
         participantIds: others.map((m) => m.user_id),
         // Коли співрозмовники востаннє читали розмову — для позначки «прочитано».
@@ -101,7 +107,7 @@ export function getConversationsStore(userId) {
     })
     // Групу перейменували або змінився її автор.
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, ({ new: c }) => {
-      store.set((list) => list.map((x) => (x.id === c.id ? { ...x, title: c.title ?? undefined, ownerId: c.created_by ?? undefined } : x)))
+      store.set((list) => list.map((x) => (x.id === c.id ? { ...x, title: c.title ?? undefined, ownerId: c.created_by ?? undefined, avatarUrl: c.avatar_url ?? undefined } : x)))
     })
     // Співрозмовник прочитав розмову — оновлюємо позначки «прочитано».
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversation_members' }, ({ new: m }) => {
@@ -296,4 +302,28 @@ export async function removeGroupMember(store, conversationId, userId) {
 export async function renameGroup(store, conversationId, title) {
   await run(supabase.rpc('rename_group', { p_conversation: conversationId, p_title: title.trim() }))
   update(store, conversationId, (c) => ({ ...c, title: title.trim() }))
+}
+
+/**
+ * Sets the group icon from an image file (cropped to a 256px square), or removes it (file = null).
+ * Only the group owner or staff (the database checks it).
+ */
+export async function setGroupAvatar(store, conversationId, file) {
+  const folder = `groups/${conversationId}`
+  let url = null
+  if (file) {
+    const dataUrl = await fileToAvatarDataUrl(file)
+    const blob = await (await fetch(dataUrl)).blob()
+    const name = `icon-${Date.now()}.jpg`
+    const { error } = await supabase.storage.from('avatars').upload(`${folder}/${name}`, blob, { contentType: 'image/jpeg' })
+    if (error) throw new Error('Не вдалося завантажити іконку. Змінювати її може лише автор групи.')
+    url = supabase.storage.from('avatars').getPublicUrl(`${folder}/${name}`).data.publicUrl
+  }
+  await run(supabase.rpc('set_group_avatar', { p_conversation: conversationId, p_url: url }))
+  // Старі файли іконок більше не потрібні.
+  const { data: files } = await supabase.storage.from('avatars').list(folder)
+  const keep = url?.split('/').pop()
+  const old = (files ?? []).filter((f) => f.name !== keep).map((f) => `${folder}/${f.name}`)
+  if (old.length) await supabase.storage.from('avatars').remove(old)
+  update(store, conversationId, (c) => ({ ...c, avatarUrl: url ?? undefined }))
 }

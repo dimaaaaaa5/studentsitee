@@ -9,6 +9,7 @@ export function describeConversation(c, online = new Set()) {
     const count = members.length + 1
     return {
       title: c.title,
+      avatarUrl: c.avatarUrl,
       members,
       isGroup: true,
       subtitle: `${count} ${plural(count, ['учасник', 'учасники', 'учасників'])}${onlineCount ? ` · ${onlineCount} в мережі` : ''}`,

@@ -3,7 +3,6 @@ import { Reply, Trash2 } from 'lucide-react'
 import { Navigate } from 'react-router-dom'
 import { FeedbackCard } from '@/components/features/feedback/FeedbackCard'
 import { RaccoonIcon } from '@/components/features/feedback/RaccoonIcon'
-import { PageHeader } from '@/components/layout'
 import { Button, Card, ConfirmDialog, EmptyState, Select, Skeleton, Textarea } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
@@ -229,16 +228,17 @@ function FeedbackList() {
   )
 }
 
+/** Стара адреса /admin/feedback веде у вкладку розділу «Репорти». */
 export default function FeedbackPage() {
-  const { user } = useAuth()
-  if (!user.isStaff) return <Navigate to="/" replace />
+  return <Navigate to="/admin?tab=feedback" replace />
+}
 
+/** Відгуки студентів (вкладка розділу «Репорти»). */
+export function FeedbackPanel() {
+  const { user } = useAuth()
   return (
     <div className="max-w-3xl">
-      <PageHeader
-        title="Відгуки спільноти"
-        description="Відповідайте на відгуки, змінюйте їхній статус або видаляйте спам. Автор бачить відповідь і статус у розділі «Мої відгуки»."
-      />
+      <p className="mb-4 text-sm text-muted">Відповідайте на відгуки, змінюйте їхній статус або видаляйте спам. Автор бачить відповідь і статус у розділі «Мої відгуки».</p>
       <FeedbackList key={user.id} />
     </div>
   )

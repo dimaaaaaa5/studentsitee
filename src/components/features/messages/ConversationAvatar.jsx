@@ -1,8 +1,11 @@
 import { Avatar } from '@/components/ui'
 import { cn } from '@/utils/cn'
 
-/** Single avatar for direct chats, two overlapped avatars for groups. */
+/** Single avatar for direct chats; for groups — the group icon, or two overlapped member avatars. */
 export function ConversationAvatar({ info, size = 'md', className }) {
+  if (info.isGroup && info.avatarUrl) {
+    return <Avatar name={info.title} src={info.avatarUrl} size={size} className={className} />
+  }
   if (info.isGroup) {
     const [a, b] = info.members
     return (

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Bell, BellOff, Crown, LogOut, MailWarning, Pencil, Trash2, UserMinus, UserPlus, UserRound, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Bell, BellOff, Crown, ImageOff, ImagePlus, LogOut, MailWarning, Pencil, Trash2, UserMinus, UserPlus, UserRound, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, ConfirmDialog, IconButton, Input, Modal } from '@/components/ui'
 import { formatStudyYear, getInstitute } from '@/constants/university'
@@ -10,6 +10,55 @@ import { ConversationAvatar } from './ConversationAvatar'
 import { AnonymousQuestions } from '../chat/AnonymousQuestions'
 import { GroupArchive } from '../chat/GroupArchive'
 import { StudentPicker } from './StudentPicker'
+
+function GroupIconPicker({ hasIcon, onChange }) {
+  const ref = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const run = async (file) => {
+    setBusy(true)
+    setError('')
+    try {
+      await onChange(file)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-wrap justify-center gap-1">
+        <Button variant="ghost" size="sm" leftIcon={ImagePlus} loading={busy} onClick={() => ref.current?.click()}>
+          {hasIcon ? 'Змінити іконку' : 'Додати іконку'}
+        </Button>
+        {hasIcon && (
+          <Button variant="ghost" size="sm" leftIcon={ImageOff} disabled={busy} onClick={() => run(null)}>
+            Прибрати
+          </Button>
+        )}
+      </div>
+      <input
+        ref={ref}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) run(file)
+        }}
+      />
+      {error && (
+        <p role="alert" className="text-xs text-danger-fg">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 function RenameGroup({ title, onRename }) {
   const [editing, setEditing] = useState(false)
@@ -85,7 +134,7 @@ function AddMembersModal({ open, onClose, exclude, room, onAdd }) {
 }
 
 /** Side panel / sheet with participant info and conversation actions. */
-export function ConversationDetails({ conversation, info, onClose, showHeader = true, onToggleMute, onMarkUnread, onDelete, onRename, onAddMembers, onRemoveMember }) {
+export function ConversationDetails({ conversation, info, onClose, showHeader = true, onToggleMute, onMarkUnread, onDelete, onRename, onAddMembers, onRemoveMember, onChangeIcon }) {
   const { user } = useAuth()
   const starostaId = useGroupStarosta(info.isGroup ? conversation.id : null)
   const [confirm, setConfirm] = useState(false)
@@ -94,6 +143,8 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
   const [error, setError] = useState('')
   const s = info.student
   const isOwner = info.isGroup && conversation.ownerId === user.id
+  // Іконку може змінити автор групи або адміністрація.
+  const canEditIcon = info.isGroup && (isOwner || user.isStaff) && Boolean(onChangeIcon)
   const memberCount = info.members.length + 1
 
   return (
@@ -108,6 +159,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
         <ConversationAvatar info={info} size="md" className="scale-150" />
         <p className="mt-4 text-lg font-bold break-words">{info.title}</p>
         <p className="text-sm text-muted">{info.subtitle}</p>
+        {canEditIcon && <GroupIconPicker hasIcon={Boolean(info.avatarUrl)} onChange={onChangeIcon} />}
         {isOwner && <RenameGroup title={info.title} onRename={onRename} />}
         {s && (
           <>

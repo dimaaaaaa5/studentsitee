@@ -3,14 +3,12 @@ import {
   CalendarDays,
   FolderKanban,
   House,
-  Inbox,
+  ShieldAlert,
   Megaphone,
   Menu,
   MessageSquare,
   MessageSquareHeart,
-  ShieldBan,
   StickyNote,
-  Flag,
   MapPin,
 } from 'lucide-react'
 
@@ -27,11 +25,7 @@ export const MAIN_NAV = [
 ]
 
 /** Shown only to moderators and admins. */
-export const STAFF_NAV = [
-  { to: '/admin/blacklist', label: 'Чорний список', icon: ShieldBan },
-  { to: '/admin/feedback', label: 'Відгуки', icon: Inbox },
-  { to: '/admin/reports', label: 'Скарги', icon: Flag },
-]
+export const STAFF_NAV = [{ to: '/admin', label: 'Репорти', icon: ShieldAlert }]
 
 const nav = (to) => MAIN_NAV.find((n) => n.to === to)
 

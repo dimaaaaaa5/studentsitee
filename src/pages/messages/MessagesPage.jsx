@@ -10,7 +10,7 @@ import { Card, EmptyState, Modal } from '@/components/ui'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useOnlineIds } from '@/hooks/useOnline'
 import { useMessages } from '@/hooks/useMessages'
-import { addGroupMembers, createGroup, deleteConversation, markUnread, openDirectConversation, removeGroupMember, renameGroup, toggleMute } from '@/services/messagesService'
+import { addGroupMembers, createGroup, deleteConversation, markUnread, openDirectConversation, removeGroupMember, renameGroup, setGroupAvatar, toggleMute } from '@/services/messagesService'
 import { cn } from '@/utils/cn'
 
 /**
@@ -50,6 +50,7 @@ export default function MessagesPage() {
       onRename={(title) => renameGroup(store, conversation.id, title)}
       onAddMembers={(ids) => addGroupMembers(store, conversation.id, ids)}
       onRemoveMember={(id) => removeGroupMember(store, conversation.id, id)}
+      onChangeIcon={(file) => setGroupAvatar(store, conversation.id, file)}
     />
   )
 

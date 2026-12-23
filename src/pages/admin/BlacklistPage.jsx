@@ -1,12 +1,10 @@
 import { useDeferredValue, useState } from 'react'
 import { Ban, ShieldBan, ShieldCheck } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
-import { PageHeader } from '@/components/layout'
 import { BlockUserDialog } from '@/components/features/admin/BlockUserDialog'
 import { Avatar, Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui'
 import { SearchField } from '@/components/widgets/SearchField'
 import { useAsync } from '@/hooks/useAsync'
-import { useAuth } from '@/hooks/useAuth'
 import { getBlockedStudents, unblockUser } from '@/services/adminService'
 import { searchStudents } from '@/services/studentsService'
 import { formatDayMonth } from '@/utils/date'
@@ -26,9 +24,13 @@ function StudentRow({ s, children }) {
   )
 }
 
-/** Чорний список: заблоковані студенти та блокування нових (лише для адміністрації). */
+/** Стара адреса /admin/blacklist веде у вкладку розділу «Репорти». */
 export default function BlacklistPage() {
-  const { user } = useAuth()
+  return <Navigate to="/admin?tab=blacklist" replace />
+}
+
+/** Чорний список: заблоковані студенти та блокування нових (вкладка розділу «Репорти»). */
+export function BlacklistPanel() {
   const [version, setVersion] = useState(0)
   const [q, setQ] = useState('')
   const query = useDeferredValue(q)
@@ -37,8 +39,6 @@ export default function BlacklistPage() {
   const { data: blocked, loading } = useAsync(getBlockedStudents, `blocked:${version}`)
   const { data: found } = useAsync(() => (query.trim() ? searchStudents(query) : Promise.resolve([])), `${query}:${version}`)
   const reload = () => setVersion((v) => v + 1)
-
-  if (!user.isStaff) return <Navigate to="/" replace />
 
   const unblock = async (id) => {
     setError('')
@@ -52,7 +52,7 @@ export default function BlacklistPage() {
 
   return (
     <>
-      <PageHeader title="Чорний список" description="Заблоковані студенти не можуть увійти на сайт, а їхні профілі позначені як заблоковані." />
+      <p className="mb-4 text-sm text-muted">Заблоковані студенти не можуть увійти на сайт, а їхні профілі позначені як заблоковані.</p>
       {error && (
         <p role="alert" className="mb-4 rounded-control border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger-fg">
           {error}
