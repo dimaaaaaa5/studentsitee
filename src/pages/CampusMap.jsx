@@ -1,15 +1,15 @@
-import { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
+import { useState, useEffect, useRef } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { CAMPUSES, PAIR_TIMES } from '../data/campuses';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import 'leaflet/dist/leaflet.css';
+import { MapControls, Transport } from '@/components/features/map/MapControls';
+import { groupPlaces, PlaceMarkers } from '@/components/features/map/PlaceMarkers';
+import { categories, isClassroom, LVIV_BOUNDS, matchesCategory } from '@/utils/campusMap';
 
-const LVIV_BOUNDS = [
-  [49.76, 23.88],
-  [49.90, 24.16],
-];
+const SHELTER_MAP = 'https://map.city-adm.lviv.ua/map/main#map=12//49.83709673926922//24.034996032714847&&layer=9635585433681688-1,100//2765617480184367031-1,100';
 
 const MAP_LAYERS = {
   osm: {
@@ -36,43 +36,6 @@ const MAP_LAYERS = {
     attribution: '&copy; OpenStreetMap contributors',
     className: 'dark-osm-tiles',
   },
-};
-
-const CATEGORY_FILTERS = [
-  { key: 'all', label: 'Усе' },
-  { key: 'campus', label: 'Корпуси' },
-  { key: 'other', label: 'Студлайф' },
-];
-
-const CATEGORY_COLORS = {
-  campus: { bg: '#1e293b', border: '#60a5fa' },
-  sport: { bg: '#065f46', border: '#34d399' },
-  food: { bg: '#92400e', border: '#fbbf24' },
-  hub: { bg: '#4c1d95', border: '#a78bfa' },
-  club: { bg: '#831843', border: '#f472b6' },
-  dorm: { bg: '#164e63', border: '#22d3ee' },
-  print: { bg: '#3f3f46', border: '#a1a1aa' },
-  shelter: { bg: '#7f1d1d', border: '#f87171' },
-  other: { bg: '#334155', border: '#cbd5e1' },
-};
-
-const createCampusIcon = (short, isActive, category = 'campus') => {
-  const colors = CATEGORY_COLORS[category] || CATEGORY_COLORS.other;
-  return L.divIcon({
-    className: '',
-    html: `<div style="
-      display:flex;align-items:center;justify-content:center;
-      min-width:${isActive ? 34 : 28}px;height:${isActive ? 34 : 28}px;
-      padding:0 6px;border-radius:9999px;
-      background:${isActive ? '#3b82f6' : colors.bg};
-      color:#fff;font-weight:700;font-size:${isActive ? 12 : 10}px;
-      border:2px solid ${isActive ? '#fff' : colors.border};
-      box-shadow:0 2px 8px rgba(0,0,0,0.45);
-      white-space:nowrap;
-    ">${short}</div>`,
-    iconSize: [isActive ? 34 : 28, isActive ? 34 : 28],
-    iconAnchor: [isActive ? 17 : 14, isActive ? 17 : 14],
-  });
 };
 
 const userIcon = L.divIcon({
@@ -116,17 +79,6 @@ function getDistanceMeters(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function ChangeView({ center }) {
-  const map = useMap();
-  useEffect(() => {
-    setTimeout(() => {
-      map.invalidateSize();
-    }, 100);
-    if (center) map.setView(center, 16, { animate: false });
-  }, [center, map]);
-  return null;
-}
-
 function AdminMapClick({ isAdmin, onRightClick }) {
   useMapEvents({
     contextmenu(e) {
@@ -148,11 +100,10 @@ export default function CampusMap() {
 
   const [customPlaces, setCustomPlaces] = useState([]);
 
-
   const [draftPin, setDraftPin] = useState(null);
   const [draftForm, setDraftForm] = useState({
     name: '',
-    short: '★',
+    short: categories.hub.icon,
     address: '',
     category: 'hub',
     customCategoryLabel: '',
@@ -161,7 +112,10 @@ export default function CampusMap() {
   // Вбудовані корпуси (data/campuses.js) бачать усі й завжди; з бази — точки, додані адміністрацією.
   const allPlaces = [...CAMPUSES, ...customPlaces];
 
-  const [selectedCampus, setSelectedCampus] = useState(allPlaces[0] || CAMPUSES[0]);
+  const mapRef = useRef(null);
+  const routeRequest = useRef(0);
+  const [zoom, setZoom] = useState(16);
+  const [selectedId, setSelectedId] = useState(CAMPUSES[0].id);
   const [layerKey, setLayerKey] = useState('osm');
   const [activeCategory, setActiveCategory] = useState('all');
   const [userPos, setUserPos] = useState(null);
@@ -174,20 +128,38 @@ export default function CampusMap() {
 
   const [schedule, setSchedule] = useState(() => {
     const saved = localStorage.getItem('lp-user-schedule');
-    return saved
-      ? JSON.parse(saved)
-      : [{ id: 1, pairNum: 2, subject: 'Вища математика', campusId: 'c4', room: '205' }];
+    return saved ? JSON.parse(saved) : [];
   });
   const [newPair, setNewPair] = useState({ pairNum: 1, subject: '', campusId: 'main', room: '' });
 
-  const onlyCampuses = allPlaces.filter((item) => (item.category || 'campus') === 'campus');
+  const onlyCampuses = allPlaces.filter(isClassroom);
+  const filteredPlaces = allPlaces.filter((place) => matchesCategory(place, activeCategory));
+  const selectedCampus = filteredPlaces.find((p) => p.id === selectedId) || filteredPlaces[0];
+  const groups = groupPlaces(filteredPlaces, zoom, selectedCampus);
+  const nearby = groups[0]?.places.slice(1) || [];
 
-  const filteredPlaces = allPlaces.filter((item) => {
-    const cat = item.category || 'campus';
-    if (activeCategory === 'all') return true;
-    if (activeCategory === 'campus') return cat === 'campus';
-    return cat !== 'campus';
-  });
+  const selectPlace = (place, focus = false, filter = activeCategory) => {
+    if (place?.id !== selectedCampus?.id) {
+      routeRequest.current++;
+      setRouteLoading(false);
+      setRouteCoords([]);
+      setWalkTailCoords([]);
+      setRouteStairsMarkers([]);
+      setRouteInfo(null);
+    }
+    setSelectedId(place?.id);
+    setActiveCategory(place && !matchesCategory(place, filter) ? 'all' : filter);
+    if (place && focus && mapRef.current) {
+      const map = mapRef.current;
+      map.closePopup();
+      map.setView([place.lat, place.lng], Math.max(17, map.getZoom()), { animate: false });
+    }
+  };
+
+  const changeFilter = (filter) => {
+    if (selectedCampus && matchesCategory(selectedCampus, filter)) setActiveCategory(filter);
+    else selectPlace(allPlaces.find((place) => matchesCategory(place, filter)), true, filter);
+  };
 
   // Завантаження міток із Supabase
   useEffect(() => {
@@ -205,15 +177,15 @@ export default function CampusMap() {
       if (data) {
         const formatted = data.map((row) => ({
           id: row.id,
-          short: row.short,
+          short: row.short || categories[row.category]?.icon || '★',
           name: row.name,
           address: row.address,
           lat: row.lat,
           lng: row.lng,
-          category: row.category,
+          category: Object.hasOwn(categories, row.category) ? row.category : 'other',
           customCategoryLabel: row.custom_category_label || '',
           nearestStop: row.nearest_stop || 'Див. на карті',
-          routes: Array.isArray(row.routes) ? row.routes : [],
+          routes: Array.isArray(row.routes) ? [...new Set(row.routes.filter((r) => typeof r === 'string' && r.trim()))] : [],
           isCustom: true,
         }));
         setCustomPlaces(formatted);
@@ -267,13 +239,13 @@ export default function CampusMap() {
     e.preventDefault();
     if (!draftForm.name.trim() || !draftPin) return;
 
-    const newId = `custom-${Date.now()}`;
+    const newId = `custom-${crypto.randomUUID()}`;
     const customLabel =
       draftForm.category === 'other' ? draftForm.customCategoryLabel.trim() || 'Інше' : '';
 
     const dbRow = {
       id: newId,
-      short: draftForm.short.trim() || '★',
+      short: draftForm.short.trim() || categories[draftForm.category].icon,
       name: draftForm.name.trim(),
       address: draftForm.address.trim() || 'Львів',
       lat: draftPin.lat,
@@ -307,11 +279,11 @@ export default function CampusMap() {
     };
 
     setCustomPlaces((prev) => [...prev, newPlace]);
-    setSelectedCampus(newPlace);
+    selectPlace(newPlace, true);
     setDraftPin(null);
     setDraftForm({
       name: '',
-      short: '★',
+      short: categories.hub.icon,
       address: '',
       category: 'hub',
       customCategoryLabel: '',
@@ -337,14 +309,7 @@ export default function CampusMap() {
       setCustomPlaces((prev) => prev.filter((item) => item.id !== place.id));
     }
 
-    const remaining = allPlaces.filter((item) => item.id !== place.id);
-    if (remaining.length > 0) {
-      setSelectedCampus(remaining[0]);
-    }
-    setRouteCoords([]);
-    setWalkTailCoords([]);
-    setRouteStairsMarkers([]);
-    setRouteInfo(null);
+    selectPlace(filteredPlaces.find((item) => item.id !== place.id), true);
   };
 
   const fetchStairsOnRouteOnly = async (routePts) => {
@@ -388,6 +353,7 @@ export default function CampusMap() {
   };
 
   const buildRoute = async (mode = routeMode) => {
+    const request = ++routeRequest.current;
     setRouteMode(mode);
 
     const isInLviv =
@@ -422,6 +388,7 @@ export default function CampusMap() {
       const res = await fetch(url);
       const data = await res.json();
 
+      if (request !== routeRequest.current) return;
       if (data.routes && data.routes.length > 0) {
         const route = data.routes[0];
         const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
@@ -440,6 +407,7 @@ export default function CampusMap() {
         const min = Math.max(1, Math.round(route.duration / 60));
 
         const stairsOnRoute = await fetchStairsOnRouteOnly(coords);
+        if (request !== routeRequest.current) return;
         setRouteStairsMarkers(stairsOnRoute);
 
         let obstacleNote = '';
@@ -461,10 +429,13 @@ export default function CampusMap() {
         setRouteInfo({ text: 'Не вдалося прокласти маршрут цим транспортом' });
       }
     } catch {
+      if (request !== routeRequest.current) return;
+      setRouteCoords([]);
+      setWalkTailCoords([]);
       setRouteStairsMarkers([]);
       setRouteInfo({ text: 'Не вдалося побудувати маршрут' });
     } finally {
-      setRouteLoading(false);
+      if (request === routeRequest.current) setRouteLoading(false);
     }
   };
 
@@ -477,7 +448,8 @@ export default function CampusMap() {
   const addPair = (e) => {
     e.preventDefault();
     if (!newPair.subject.trim()) return;
-    setSchedule((prev) => [...prev, { ...newPair, id: Date.now() }]);
+    const pair = { ...newPair, id: Date.now() };
+    setSchedule((prev) => [...prev, pair]);
     setNewPair({ pairNum: 1, subject: '', campusId: 'main', room: '' });
   };
 
@@ -489,7 +461,7 @@ export default function CampusMap() {
   const routeColor = routeMode === 'foot' ? '#10b981' : routeMode === 'bike' ? '#f59e0b' : '#3b82f6';
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 h-[calc(100vh-80px)] text-white">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:p-4 lg:h-[calc(100vh-80px)] lg:grid-rows-[minmax(0,1fr)] text-white">
       <style>{`
         .dark-osm-tiles {
           filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%);
@@ -497,29 +469,15 @@ export default function CampusMap() {
       `}</style>
 
       {/* Ліва частина: Карта */}
-      <div className="lg:col-span-2 rounded-2xl overflow-hidden border border-slate-700/60 relative min-h-[420px]">
-        <div className="absolute top-3 left-14 z-[1000] flex gap-1 bg-slate-900/90 backdrop-blur p-1 rounded-xl border border-slate-700">
-          {CATEGORY_FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setActiveCategory(f.key)}
-              className={`px-2.5 py-1 text-xs rounded-lg font-medium transition ${
-                activeCategory === f.key
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+      <div className="lg:col-span-2 rounded-2xl overflow-hidden border border-slate-700/60 relative min-h-[420px] h-[58dvh] lg:h-full">
+        <MapControls places={allPlaces} filter={activeCategory} onFilter={changeFilter} onSelect={(p) => selectPlace(p, true)} />
 
-        <div className="absolute top-3 right-3 z-[1000] flex gap-1 bg-slate-900/90 backdrop-blur p-1 rounded-xl border border-slate-700">
+        <div className="absolute bottom-6 left-2 z-[900] flex gap-1 bg-slate-900/90 backdrop-blur p-1 rounded-xl border border-slate-700">
           {Object.entries(MAP_LAYERS).map(([key, layer]) => (
             <button
               key={key}
               onClick={() => setLayerKey(key)}
-              className={`px-2.5 py-1 text-xs rounded-lg font-medium transition ${
+              className={`px-1.5 sm:px-2.5 py-1 text-xs rounded-lg font-medium transition ${
                 layerKey === key
                   ? 'bg-blue-600 text-white'
                   : 'text-slate-300 hover:bg-slate-800'
@@ -531,7 +489,8 @@ export default function CampusMap() {
         </div>
 
         <MapContainer
-          center={[selectedCampus.lat, selectedCampus.lng]}
+          ref={mapRef}
+          center={[CAMPUSES[0].lat, CAMPUSES[0].lng]}
           zoom={16}
           minZoom={12}
           maxBounds={LVIV_BOUNDS}
@@ -544,45 +503,14 @@ export default function CampusMap() {
             attribution={activeLayer.attribution}
             className={activeLayer.className}
           />
-          <ChangeView center={[selectedCampus.lat, selectedCampus.lng]} />
           <AdminMapClick isAdmin={isAdmin} onRightClick={handleRightClick} />
-
-          {filteredPlaces.map((campus) => (
-            <Marker
-              key={campus.id}
-              position={[campus.lat, campus.lng]}
-              icon={createCampusIcon(campus.short, selectedCampus.id === campus.id, campus.category || 'campus')}
-              eventHandlers={{
-                click: () => {
-                  setSelectedCampus(campus);
-                  setRouteCoords([]);
-                  setWalkTailCoords([]);
-                  setRouteStairsMarkers([]);
-                  setRouteInfo(null);
-                },
-              }}
-            >
-              <Popup>
-                <div className="text-slate-900 space-y-1 min-w-[150px]">
-                  <div className="font-semibold">{campus.name}</div>
-                  {campus.customCategoryLabel && (
-                    <div className="text-[11px] text-slate-600 font-medium">
-                      {campus.customCategoryLabel}
-                    </div>
-                  )}
-                  <div className="text-xs text-slate-700">{campus.address}</div>
-                  {isAdmin && campus.isCustom && (
-                    <button
-                      onClick={() => handleDeletePin(campus)}
-                      className="mt-1.5 w-full py-1 px-2 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-medium transition"
-                    >
-                      🗑 Видалити мітку
-                    </button>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
-          ))}
+          <PlaceMarkers
+            groups={groups}
+            selected={selectedCampus}
+            onSelect={selectPlace}
+            onZoom={setZoom}
+            onDelete={isAdmin ? handleDeletePin : undefined}
+          />
 
           {userPos && (
             <Marker position={userPos} icon={userIcon}>
@@ -618,152 +546,142 @@ export default function CampusMap() {
       </div>
 
       {/* Права панель */}
-      <div className="flex flex-col gap-4 overflow-y-auto pr-1">
-        <div className="rounded-2xl bg-[#161b22] p-4 border border-slate-700/60">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold">{selectedCampus.name}</h2>
-              {selectedCampus.customCategoryLabel && (
-                <span className="inline-block mb-1 px-2 py-0.5 text-[10px] rounded bg-slate-700 text-slate-200">
-                  {selectedCampus.customCategoryLabel}
-                </span>
-              )}
-              <p className="text-sm text-slate-400 mb-3">{selectedCampus.address}</p>
-            </div>
+      <div className="flex flex-col gap-4 min-w-0 lg:overflow-y-auto lg:pr-1">
+        {activeCategory === 'shelter' && (
+          <a href={SHELTER_MAP} target="_blank" rel="noopener noreferrer"
+            className="rounded-2xl border border-slate-700 bg-[#161b22] p-4 text-sm text-blue-300">
+            Офіційна карта укриттів Львова ↗
+          </a>
+        )}
+        {!selectedCampus && activeCategory !== 'shelter' && (
+          <p className="rounded-2xl bg-[#161b22] p-4 text-sm">У цій категорії ще немає локацій.</p>
+        )}
+        {selectedCampus && (
+          <div className="rounded-2xl bg-[#161b22] p-4 border border-slate-700/60">
             <select
+              aria-label="Обрана локація"
               value={selectedCampus.id}
-              onChange={(e) => {
-                const c = allPlaces.find((item) => item.id === e.target.value);
-                if (c) {
-                  setSelectedCampus(c);
-                  setRouteCoords([]);
-                  setWalkTailCoords([]);
-                  setRouteStairsMarkers([]);
-                  setRouteInfo(null);
-                }
-              }}
-              className="px-2 py-1 text-xs rounded-lg bg-slate-900 border border-slate-700 text-slate-200 max-w-[110px]"
+              onChange={(e) => selectPlace(filteredPlaces.find((p) => p.id === e.target.value), true)}
+              className="w-full mb-2 px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700 text-slate-200"
             >
-              {filteredPlaces.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.short}
-                </option>
+              {filteredPlaces.map((p) => (
+                <option key={p.id} value={p.id}>{p.name} · {p.address}</option>
               ))}
             </select>
-          </div>
+            <h2 className="text-lg font-semibold break-words">{selectedCampus.name}</h2>
+            <span className="inline-block mb-1 px-2 py-0.5 text-[10px] rounded bg-slate-700 text-slate-200">
+              {selectedCampus.customCategoryLabel || categories[selectedCampus.category].label}
+              {selectedCampus.secondary && ` · ${categories[selectedCampus.secondary].icon} ${categories[selectedCampus.secondary].label}`}
+            </span>
+            <p className="text-sm text-slate-400">{selectedCampus.address}</p>
+            {selectedCampus.category === 'shelter' && activeCategory !== 'shelter' && (
+              <a href={SHELTER_MAP} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-300">
+                Перевірити на офіційній карті укриттів ↗
+              </a>
+            )}
+            {selectedCampus.description && <p className="mt-1 text-sm">{selectedCampus.description}</p>}
+            {!!nearby.length && (
+              <details className="mt-2 text-xs text-blue-300" key={selectedCampus.id}>
+                <summary className="cursor-pointer">Тут і поруч ({nearby.length})</summary>
+                <div className="max-h-40 overflow-y-auto">
+                  {nearby.map((p) => (
+                    <button key={p.id} className="block py-1 text-left hover:underline" onClick={() => selectPlace(p, true)}>
+                      {p.name} · {p.address}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
 
-          {isAdmin && selectedCampus.isCustom && (
-            <div className="flex gap-2 mb-3">
+            {isAdmin && selectedCampus.isCustom && (
+              <div className="flex gap-2 mb-3">
+                <button
+                  onClick={() => handleDeletePin(selectedCampus)}
+                  className="flex-1 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-medium transition"
+                >
+                  🗑 Видалити мітку
+                </button>
+              </div>
+            )}
+
+            <div className="mt-3">
+              <Transport key={selectedCampus.id} place={selectedCampus} />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 mb-2">
               <button
-                onClick={() => handleDeletePin(selectedCampus)}
-                className="flex-1 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-medium transition"
+                onClick={() => buildRoute('foot')}
+                className={`py-1.5 text-xs rounded-lg border transition ${
+                  routeMode === 'foot' && routeCoords.length > 0
+                    ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500/60'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+                }`}
               >
-                🗑 Видалити мітку
+                🚶 Пішки
+              </button>
+              <button
+                onClick={() => buildRoute('bike')}
+                className={`py-1.5 text-xs rounded-lg border transition ${
+                  routeMode === 'bike' && routeCoords.length > 0
+                    ? 'bg-amber-600/30 text-amber-300 border-amber-500/60'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+                }`}
+              >
+                🚲 Вело
+              </button>
+              <button
+                onClick={() => buildRoute('car')}
+                className={`py-1.5 text-xs rounded-lg border transition ${
+                  routeMode === 'car' && routeCoords.length > 0
+                    ? 'bg-blue-600/30 text-blue-300 border-blue-500/60'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+                }`}
+              >
+                🚗 Авто
               </button>
             </div>
-          )}
 
-          <div className="mb-3">
-            <span className="text-xs uppercase tracking-wider text-slate-400 block mb-2">
-              Як доїхати (зуп. {selectedCampus.nearestStop}):
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {(selectedCampus.routes || []).length > 0 ? (
-                selectedCampus.routes.map((route) => (
-                  <span
-                    key={route}
-                    className="px-2 py-1 text-xs rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                  >
-                    {route}
-                  </span>
-                ))
-              ) : (
-                <span className="text-xs text-slate-500">Маршрути не вказані</span>
-              )}
-            </div>
-          </div>
+            {routeLoading && (
+              <div className="text-xs text-slate-400 mb-2">Будуємо маршрут…</div>
+            )}
+            {routeInfo && !routeLoading && (
+              <div className="mb-2 space-y-1.5">
+                <div className="px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-xs flex items-center justify-between">
+                  {routeInfo.text ? (
+                    <span>{routeInfo.text}</span>
+                  ) : (
+                    <>
+                      <span>
+                        Відстань: <strong>{routeInfo.distText}</strong> • ~<strong>{routeInfo.min} хв</strong>
+                      </span>
+                      <button
+                        onClick={() =>
+                          openGoogleRoute(
+                            routeInfo.mode === 'car'
+                              ? 'driving'
+                              : routeInfo.mode === 'bike'
+                              ? 'bicycling'
+                              : 'walking'
+                          )
+                        }
+                        className="text-blue-400 hover:underline"
+                      >
+                        Google Maps →
+                      </button>
+                    </>
+                  )}
+                </div>
 
-          <div className="grid grid-cols-3 gap-2 mb-2">
-            <button
-              onClick={() => buildRoute('foot')}
-              className={`py-1.5 text-xs rounded-lg border transition ${
-                routeMode === 'foot' && routeCoords.length > 0
-                  ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500/60'
-                  : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
-              }`}
-            >
-              🚶 Пішки
-            </button>
-            <button
-              onClick={() => buildRoute('bike')}
-              className={`py-1.5 text-xs rounded-lg border transition ${
-                routeMode === 'bike' && routeCoords.length > 0
-                  ? 'bg-amber-600/30 text-amber-300 border-amber-500/60'
-                  : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
-              }`}
-            >
-              🚲 Вело
-            </button>
-            <button
-              onClick={() => buildRoute('car')}
-              className={`py-1.5 text-xs rounded-lg border transition ${
-                routeMode === 'car' && routeCoords.length > 0
-                  ? 'bg-blue-600/30 text-blue-300 border-blue-500/60'
-                  : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
-              }`}
-            >
-              🚗 Авто
-            </button>
-          </div>
-
-          {routeLoading && (
-            <div className="text-xs text-slate-400 mb-2">Будуємо маршрут…</div>
-          )}
-          {routeInfo && !routeLoading && (
-            <div className="mb-2 space-y-1.5">
-              <div className="px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-xs flex items-center justify-between">
-                {routeInfo.text ? (
-                  <span>{routeInfo.text}</span>
-                ) : (
-                  <>
-                    <span>
-                      Відстань: <strong>{routeInfo.distText}</strong> • ~<strong>{routeInfo.min} хв</strong>
-                    </span>
-                    <button
-                      onClick={() =>
-                        openGoogleRoute(
-                          routeInfo.mode === 'car'
-                            ? 'driving'
-                            : routeInfo.mode === 'bike'
-                            ? 'bicycling'
-                            : 'walking'
-                        )
-                      }
-                      className="text-blue-400 hover:underline"
-                    >
-                      Google Maps →
-                    </button>
-                  </>
+                {routeInfo.obstacleNote && (
+                  <div className="px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-200 text-xs">
+                    {routeInfo.obstacleNote}
+                  </div>
                 )}
               </div>
+            )}
 
-              {routeInfo.obstacleNote && (
-                <div className="px-3 py-2 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-200 text-xs">
-                  {routeInfo.obstacleNote}
-                </div>
-              )}
-            </div>
-          )}
-
-          <a
-            href="https://www.eway.in.ua/ua/cities/lviv"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 text-sm font-medium transition"
-          >
-            🚌 Рух транспорту в реальному часі (EasyWay)
-          </a>
-        </div>
+          </div>
+        )}
 
         {/* Власний розклад */}
         <div className="rounded-2xl bg-[#161b22] p-4 border border-slate-700/60 flex-1">
@@ -772,34 +690,25 @@ export default function CampusMap() {
           <div className="space-y-2 mb-4">
             {schedule.map((item) => {
               const pair = PAIR_TIMES.find((p) => p.num === Number(item.pairNum));
-              const campus = onlyCampuses.find((c) => c.id === item.campusId) || onlyCampuses[0];
+              const campus = allPlaces.find((c) => c.category === 'campus' && c.id === item.campusId);
               if (!campus) return null;
               return (
                 <div
                   key={item.id}
-                  onClick={() => {
-                    setSelectedCampus(campus);
-                    setRouteCoords([]);
-                    setWalkTailCoords([]);
-                    setRouteStairsMarkers([]);
-                    setRouteInfo(null);
-                  }}
                   className="p-2.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 cursor-pointer flex justify-between items-center transition"
                 >
-                  <div>
-                    <div className="text-xs text-blue-400 font-medium">
+                  <button type="button" className="flex-1 text-left" onClick={() => selectPlace(campus, true)}>
+                    <span className="block text-xs text-blue-400 font-medium">
                       {pair?.num} пара • {pair?.start}–{pair?.end}
-                    </div>
-                    <div className="text-sm font-medium">{item.subject}</div>
-                    <div className="text-xs text-slate-400">
+                    </span>
+                    <span className="block text-sm font-medium">{item.subject}</span>
+                    <span className="block text-xs text-slate-400">
                       {campus.name} {item.room ? `• ауд. ${item.room}` : ''}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removePair(item.id);
-                    }}
+                    aria-label="Видалити пару"
+                    onClick={() => removePair(item.id)}
                     className="text-slate-500 hover:text-red-400 text-xs px-2 py-1"
                   >
                     ✕
@@ -830,6 +739,7 @@ export default function CampusMap() {
                 ))}
               </select>
               <select
+                aria-label="Корпус для пари"
                 value={newPair.campusId}
                 onChange={(e) => setNewPair({ ...newPair, campusId: e.target.value })}
                 className="px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700"
@@ -863,7 +773,7 @@ export default function CampusMap() {
         <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
           <form
             onSubmit={handleSavePin}
-            className="w-80 rounded-2xl bg-[#161b22] border border-slate-700 p-4 text-white shadow-2xl space-y-3"
+            className="w-80 max-w-full rounded-2xl bg-[#161b22] border border-slate-700 p-4 text-white shadow-2xl space-y-3"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">Додати мітку</h3>
@@ -899,7 +809,12 @@ export default function CampusMap() {
               />
               <select
                 value={draftForm.category}
-                onChange={(e) => setDraftForm({ ...draftForm, category: e.target.value })}
+                onChange={(e) => setDraftForm({
+                  ...draftForm,
+                  category: e.target.value,
+                  short: draftForm.short === categories[draftForm.category].icon || draftForm.short === '★'
+                    ? categories[e.target.value].icon : draftForm.short,
+                })}
                 className="px-2 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700"
               >
                 <option value="campus">Корпус</option>
@@ -909,6 +824,11 @@ export default function CampusMap() {
                 <option value="club">Гурток / Студклуб</option>
                 <option value="dorm">Гуртожиток</option>
                 <option value="print">Друк / Копіцентр</option>
+                <option value="shop">Магазин</option>
+                <option value="library">Бібліотека</option>
+                <option value="medical">Медицина</option>
+                <option value="administration">Адміністрація</option>
+                <option value="culture">Культура</option>
                 <option value="shelter">Укриття</option>
                 <option value="other">Інше (ввести своє)</option>
               </select>
