@@ -18,7 +18,7 @@ export function NotificationsMenu() {
           {...props}
           icon={Bell}
           label={unreadCount ? `Сповіщення: ${unreadCount} непрочитаних` : 'Сповіщення'}
-          dot={unreadCount > 0}
+          count={unreadCount}
         />
       )}
     >

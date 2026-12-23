@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react'
 import { Eye, Pin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '@/components/ui'
 import { CoverArt } from '@/components/widgets/CoverArt'
 import { ANNOUNCEMENT_CATEGORIES } from '@/constants/categories'
+import { useNotifications } from '@/hooks/useNotifications'
 import { formatShortDate } from '@/utils/date'
 import { formatCount, plural } from '@/utils/format'
 
@@ -10,17 +12,38 @@ import { formatCount, plural } from '@/utils/format'
 export function AnnouncementCard({ announcement: a, views, linkState }) {
   const cat = ANNOUNCEMENT_CATEGORIES[a.category]
   const count = views ?? a.views
+  const coverRef = useRef(null)
+  const { markTargetRead } = useNotifications()
+
+  useEffect(() => {
+    const cover = coverRef.current
+    if (!cover || typeof IntersectionObserver === 'undefined') return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+          markTargetRead('announcement', a.id)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.5 },
+    )
+    observer.observe(cover)
+    return () => observer.disconnect()
+  }, [a.id, markTargetRead])
 
   return (
     <Card as="article" padding="none" interactive className="group relative flex h-full flex-col overflow-hidden">
-      <CoverArt tone={cat.tone} icon={cat.icon} badge={cat.short ?? cat.label} className="h-36"
-        iconClassName="transition-transform duration-500 ease-smooth group-hover:scale-110 group-hover:-rotate-3">
-        {a.pinned && (
-          <Badge variant="overlay" icon={Pin} className="absolute top-3 right-3">
-            Закріплено
-          </Badge>
-        )}
-      </CoverArt>
+      <div ref={coverRef}>
+        <CoverArt tone={cat.tone} icon={cat.icon} badge={cat.short ?? cat.label} className="h-36"
+          iconClassName="transition-transform duration-500 ease-smooth group-hover:scale-110 group-hover:-rotate-3">
+          {a.pinned && (
+            <Badge variant="overlay" icon={Pin} className="absolute top-3 right-3">
+              Закріплено
+            </Badge>
+          )}
+        </CoverArt>
+      </div>
       <div className="flex flex-1 flex-col p-5">
         <h3 className="text-lg leading-snug font-bold transition-colors group-hover:text-link">
           <Link to={`/announcements/${a.id}`} state={linkState} className="after:absolute after:inset-0 after:content-['']">

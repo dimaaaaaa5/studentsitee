@@ -7,7 +7,7 @@ import { MAIN_NAV, STAFF_NAV } from '@/constants/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
-import { useMessages } from '@/hooks/useMessages'
+import { useNavigationBadges } from '@/hooks/useNavigationBadges'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useUI } from '@/hooks/useUI'
 import { cn } from '@/utils/cn'
@@ -15,9 +15,8 @@ import { Logo } from './Logo'
 import { NavItem } from './NavItem'
 
 function SidebarNav({ collapsed = false, onNavigate, footer }) {
-  const { unread } = useMessages()
+  const badges = useNavigationBadges()
   const { user } = useAuth()
-  const BADGES = { '/messages': unread }
   const items = user?.isStaff ? [...MAIN_NAV, ...STAFF_NAV] : MAIN_NAV
   return (
     <nav aria-label="Головна навігація" className={cn('panel flex flex-col gap-1 p-3', collapsed && 'p-2')}>
@@ -27,7 +26,7 @@ function SidebarNav({ collapsed = false, onNavigate, footer }) {
           to={item.to}
           end={item.end}
           icon={item.icon}
-          badge={BADGES[item.to]}
+          badge={badges[item.to]}
           collapsed={collapsed}
           onNavigate={onNavigate}
         >

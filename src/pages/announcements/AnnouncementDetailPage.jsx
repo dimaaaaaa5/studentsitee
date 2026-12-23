@@ -13,6 +13,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useOpenItem } from '@/hooks/useOpenItem'
+import { useNotifications } from '@/hooks/useNotifications'
 import { deleteAnnouncement, getAnnouncement, getRelatedAnnouncements } from '@/services/announcementsService'
 import { formatDayMonth, formatLongDate, formatShortDate, formatTime } from '@/utils/date'
 import { formatCount, plural } from '@/utils/format'
@@ -113,6 +114,7 @@ export default function AnnouncementDetailPage() {
   const { data: item, loading, error } = useAsync(() => getAnnouncement(id), id)
   const { markViewed, isViewed } = useActivity()
   const { user } = useAuth()
+  const { markTargetRead } = useNotifications()
   useDocumentTitle(item?.title)
   const [now] = useState(() => Date.now())
 
@@ -120,6 +122,10 @@ export default function AnnouncementDetailPage() {
   useEffect(() => {
     if (item) markViewed(item.id)
   }, [item, markViewed])
+
+  useEffect(() => {
+    if (item) markTargetRead('announcement', item.id)
+  }, [item, markTargetRead])
 
   if (loading) {
     return (

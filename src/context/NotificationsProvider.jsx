@@ -34,6 +34,10 @@ export function NotificationsProvider({ children }) {
   }, [])
 
   const markRead = useCallback((id) => markIds([id]), [markIds])
+  const markTargetRead = useCallback(
+    (type, id) => markIds(items.filter((n) => !n.read && n.target?.type === type && n.target.id === id).map((n) => n.id)),
+    [items, markIds],
+  )
   const markAllRead = useCallback(() => markIds(items.filter((n) => !n.read).map((n) => n.id)), [items, markIds])
 
   const value = useMemo(
@@ -43,9 +47,10 @@ export function NotificationsProvider({ children }) {
       unreadCount: items.filter((n) => !n.read).length,
       loading,
       markRead,
+      markTargetRead,
       markAllRead,
     }),
-    [items, loading, markRead, markAllRead],
+    [items, loading, markRead, markTargetRead, markAllRead],
   )
 
   return <NotificationsContext value={value}>{children}</NotificationsContext>

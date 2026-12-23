@@ -9,7 +9,7 @@ export function NavItem({ to, end, icon: Icon, badge, collapsed = false, childre
       end={end}
       onClick={onNavigate}
       title={collapsed ? children : undefined}
-      aria-label={collapsed ? children : undefined}
+      aria-label={collapsed ? `${children}${badge > 0 ? `, ${badge} непрочитаних` : ''}` : undefined}
       className={({ isActive }) =>
         cn(
           'group relative flex h-12 items-center gap-3 rounded-control px-3.5 text-base font-medium',
@@ -32,7 +32,7 @@ export function NavItem({ to, end, icon: Icon, badge, collapsed = false, childre
           role="img"
           aria-label={`${badge} непрочитаних`}
         >
-          {badge}
+          {collapsed && badge > 10 ? '10+' : badge}
         </span>
       )}
     </NavLink>
