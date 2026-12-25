@@ -7,6 +7,7 @@ import { AccentListItem } from '@/components/widgets/AccentListItem'
 import { CoverArt } from '@/components/widgets/CoverArt'
 import { MetaList } from '@/components/widgets/MetaList'
 import { SectionCard } from '@/components/widgets/SectionCard'
+import { ContentRating } from '@/components/widgets/ContentRating'
 import { ANNOUNCEMENT_CATEGORIES } from '@/constants/categories'
 import { useActivity } from '@/hooks/useActivity'
 import { useAsync } from '@/hooks/useAsync'
@@ -196,6 +197,7 @@ export default function AnnouncementDetailPage() {
           </CoverArt>
           <div className="p-6 sm:p-8">
             <h1 className="text-title">{item.title}</h1>
+            <ContentRating type="announcement" id={item.id} ratingAverage={item.ratingAverage} ratingCount={item.ratingCount} myRating={item.myRating} />
 
             <div className="mt-5 flex items-center gap-3">
               <Avatar name={item.author.name} size="md" tone={item.author.type === 'student' ? undefined : cat.tone} />

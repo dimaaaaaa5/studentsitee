@@ -3,6 +3,7 @@ import { Eye, Pin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '@/components/ui'
 import { CoverArt } from '@/components/widgets/CoverArt'
+import { ContentRating } from '@/components/widgets/ContentRating'
 import { ANNOUNCEMENT_CATEGORIES } from '@/constants/categories'
 import { useNotifications } from '@/hooks/useNotifications'
 import { formatShortDate } from '@/utils/date'
@@ -51,6 +52,7 @@ export function AnnouncementCard({ announcement: a, views, linkState }) {
           </Link>
         </h3>
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{a.excerpt}</p>
+        <ContentRating type="announcement" id={a.id} ratingAverage={a.ratingAverage} ratingCount={a.ratingCount} myRating={a.myRating} />
         <p className="mt-auto flex flex-wrap items-center gap-x-1.5 pt-4 text-meta text-link">
           <time dateTime={a.publishedAt}>{formatShortDate(a.publishedAt)}</time>
           <span aria-hidden>·</span>

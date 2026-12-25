@@ -25,10 +25,10 @@
 | Розділ сайту | Таблиці |
 |---|---|
 | Профілі | `profiles` (створюється автоматично під час реєстрації), `groups` |
-| Оголошення | `announcements`, `announcement_views` |
+| Оголошення | `announcements`, `announcement_views`, `content_ratings` |
 | Спільноти | `communities`, `community_members`, `community_posts`, `post_likes` |
 | Події | `events`, `event_attendees` |
-| Проєкти | `projects`, `project_members` |
+| Проєкти | `projects`, `project_members`, `content_ratings` |
 | Навчання | `resources`, `saved_resources`, `book_reservations` |
 | Повідомлення | `conversations`, `conversation_members`, `messages` |
 | Сповіщення, відгуки | `notifications`, `feedback` |
@@ -47,4 +47,5 @@
   `start_direct_conversation(p_other_user)`.
 - Пости в спільноті пишуть лише її учасники.
 - У проєкт не можна вступити, якщо команда заповнена або проєкт завершено.
+- Рейтинг проєктів і оголошень бачать усі авторизовані студенти; кожен студент має одну оцінку на матеріал і може її змінити.
 - Фото профілю — лише у свою папку `avatars/<user_id>/…`.

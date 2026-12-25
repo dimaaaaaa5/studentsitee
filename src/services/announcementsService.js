@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { run } from './api'
+import { getContentRatings } from './contentRatingsService'
 
 export const ANNOUNCEMENT_SORTS = [
   { value: 'new', label: 'Нові' },
@@ -45,7 +46,8 @@ const fromRow = (a, viewed) => ({
 
 async function list(query) {
   const [rows, viewed] = await Promise.all([run(query), myViewedIds()])
-  return rows.map((a) => fromRow(a, viewed))
+  const ratings = await getContentRatings('announcement', rows.map((a) => a.id))
+  return rows.map((a) => ({ ...fromRow(a, viewed), ...(ratings.get(a.id) ?? {}) }))
 }
 
 const table = () => supabase.from('announcements').select('*')

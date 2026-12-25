@@ -5,6 +5,7 @@ import { Avatar, Badge, Card } from '@/components/ui'
 import { tone } from '@/constants/theme'
 import { PROJECT_STATUS } from '@/constants/projects'
 import { useAuth } from '@/hooks/useAuth'
+import { ContentRating } from '@/components/widgets/ContentRating'
 import { cn } from '@/utils/cn'
 import { plural } from '@/utils/format'
 
@@ -49,6 +50,7 @@ export function ProjectCard({ project: p, isMember = false, linkState, to = `/pr
           )}
         </h3>
         <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed break-words text-muted">{p.description || 'Короткий опис проєкту'}</p>
+        {to && <ContentRating type="project" id={p.id} ratingAverage={p.ratingAverage} ratingCount={p.ratingCount} myRating={p.myRating} />}
         {p.skills.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Потрібні навички">
             {p.skills.slice(0, 5).map((s) => (

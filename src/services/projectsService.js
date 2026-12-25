@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase'
 import { fullNameOf, run } from './api'
 import { getUserId } from './authService'
 import { createRemoteStore } from './createStore'
+import { getContentRatings } from './contentRatingsService'
 
 export const PROJECT_SORTS = [
   { value: 'updated', label: 'Нещодавно оновлені' },
@@ -39,7 +40,8 @@ function fromRow(p, me) {
 
 async function loadProjects() {
   const rows = await run(supabase.from('projects').select(SELECT).order('updated_at', { ascending: false }))
-  return rows.map((p) => fromRow(p, getUserId()))
+  const ratings = await getContentRatings('project', rows.map((p) => p.id))
+  return rows.map((p) => ({ ...fromRow(p, getUserId()), ...(ratings.get(p.id) ?? {}) }))
 }
 
 /** All projects from the database (loaded once, updated in place). */
@@ -52,7 +54,10 @@ export async function getProject(id) {
   const list = await projectsStore.ensure()
   const item = list.find((p) => p.id === id)
   if (!item) throw new Error('not-found')
-  return item
+  const ratings = await getContentRatings('project', [id])
+  const updated = { ...item, ...(ratings.get(id) ?? {}) }
+  projectsStore.set((projects) => projects.map((project) => (project.id === id ? updated : project)))
+  return updated
 }
 
 export const getRecentProjects = async (limit = 3) => (await projectsStore.ensure()).slice(0, limit)

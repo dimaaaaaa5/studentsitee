@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BackLink, ContentWithAside } from '@/components/layout'
 import { MemberList } from '@/components/features/projects/MemberList'
 import { ReportButton } from '@/components/features/board/ReportDialog'
+import { ContentRating } from '@/components/widgets/ContentRating'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, Select, Skeleton } from '@/components/ui'
 import { MetaList } from '@/components/widgets/MetaList'
 import { tone as getTone } from '@/constants/theme'
@@ -153,6 +154,7 @@ export default function ProjectDetailPage() {
               </div>
               <h1 className="mt-4 text-title break-words">{project.title}</h1>
               <p className="mt-3 text-lg leading-relaxed break-words text-muted">{project.description}</p>
+              <ContentRating type="project" id={project.id} ratingAverage={project.ratingAverage} ratingCount={project.ratingCount} myRating={project.myRating} />
               <div className="mt-6">
                 {isOwner ? <OwnerControls project={project} /> : joinAction}
                 <ReportButton key={project.id} kind="project" item={project} />
