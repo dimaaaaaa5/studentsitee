@@ -1,12 +1,13 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { CalendarClock, MapPin, MessageSquare, Plus, Send, Star, StickyNote, Trash2 } from 'lucide-react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarClock, Check, ChevronDown, MapPin, MessageSquare, Plus, Send, Star, StickyNote, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ReportButton } from '@/components/features/board/ReportDialog'
 import { PageHeader } from '@/components/layout'
 import { Avatar, Badge, Button, IconButton, Card, Chip, ChipGroup, ConfirmDialog, EmptyState, Field, Input, Modal, Skeleton, Textarea } from '@/components/ui'
 import { MetaList } from '@/components/widgets/MetaList'
 import { SearchField } from '@/components/widgets/SearchField'
-import { BOARD_CATEGORIES, toOptions } from '@/constants/categories'
+import { BOARD_CATEGORIES } from '@/constants/categories'
+import { tone } from '@/constants/theme'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/hooks/useAuth'
 import { useMessages } from '@/hooks/useMessages'
@@ -15,12 +16,115 @@ import { useQueryState } from '@/hooks/useQueryState'
 import { createBoardPost, deleteBoardPost, filterBoardPosts, getBoardPosts } from '@/services/boardService'
 import { openDirectConversation } from '@/services/messagesService'
 import { getRatingsMap, sortByRating } from '@/services/ratingsService'
+import { cn } from '@/utils/cn'
 import { formatRelative } from '@/utils/date'
 import ContentRating from '@/components/ContentRating'
 
-const FILTER_OPTIONS = toOptions(BOARD_CATEGORIES)
-const CATEGORY_OPTIONS = Object.entries(BOARD_CATEGORIES).map(([value, c]) => ({ value, label: c.label }))
+const CATEGORY_ENTRIES = Object.entries(BOARD_CATEGORIES)
+const CATEGORY_OPTIONS = CATEGORY_ENTRIES.map(([value, c]) => ({ value, label: c.label }))
 const INITIAL = { category: 'sport', title: '', text: '', schedule: '', location: '', contact: '' }
+
+function CategoryMultiSelect({ selectedCategories, onChange }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const isAll = selectedCategories.length === 0
+
+  const toggleCategory = (key) => {
+    if (selectedCategories.includes(key)) {
+      onChange(selectedCategories.filter((c) => c !== key))
+    } else {
+      onChange([...selectedCategories, key])
+    }
+  }
+
+  const labelText = isAll
+    ? 'Усі'
+    : selectedCategories.length === 1
+      ? BOARD_CATEGORIES[selectedCategories[0]]?.short ?? BOARD_CATEGORIES[selectedCategories[0]]?.label ?? selectedCategories[0]
+      : `${selectedCategories.length} обрано`
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-11 w-full items-center justify-between gap-2 rounded-control border border-border bg-surface px-3.5 text-sm font-medium text-ink transition hover:border-border-strong @2xl:w-auto @2xl:min-w-[170px]"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+      >
+        <span className="truncate">
+          <span className="text-muted">Категорія: </span>
+          <span className="font-semibold">{labelText}</span>
+        </span>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-multiselectable="true"
+          className="absolute right-0 z-30 mt-2 w-56 rounded-card border border-border bg-surface p-1.5 shadow-xl"
+        >
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className={cn(
+              'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-surface-hover',
+              isAll && 'bg-primary/10 font-semibold text-ink',
+            )}
+          >
+            <span
+              className={cn(
+                'flex size-4 shrink-0 items-center justify-center rounded border',
+                isAll ? 'border-primary bg-primary text-white' : 'border-border-strong bg-transparent',
+              )}
+            >
+              {isAll && <Check className="size-3 stroke-[3]" />}
+            </span>
+            <span>Усі</span>
+          </button>
+
+          <div className="my-1 h-px bg-border" />
+
+          {CATEGORY_ENTRIES.map(([key, c]) => {
+            const checked = selectedCategories.includes(key)
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleCategory(key)}
+                className={cn(
+                  'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-surface-hover',
+                  checked && 'bg-primary/10 font-medium text-ink',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex size-4 shrink-0 items-center justify-center rounded border',
+                    checked ? 'border-primary bg-primary text-white' : 'border-border-strong bg-transparent',
+                  )}
+                >
+                  {checked && <Check className="size-3 stroke-[3]" />}
+                </span>
+                <span className={cn('size-2 rounded-full', tone(c.tone).bar)} aria-hidden />
+                <span>{c.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function NewPostModal({ open, onClose, onCreated }) {
   const [values, setValues] = useState(INITIAL)
@@ -176,11 +280,21 @@ export default function BoardPage() {
     }
   }, [])
 
+  const selectedCategories = useMemo(() => {
+    if (!category || category === 'all') return []
+    return category.split(',').filter((k) => BOARD_CATEGORIES[k])
+  }, [category])
+
+  const handleCategoriesChange = (next) => {
+    setCategory(next.length === 0 ? 'all' : next.join(','))
+  }
+
   const posts = useMemo(() => {
     const all = [...changes.added, ...(data ?? [])].filter((p) => !changes.removed.includes(p.id))
-    const filtered = filterBoardPosts(all, { q: deferredQ, category, mine: mine === '1', userId: user.id })
+    const base = filterBoardPosts(all, { q: deferredQ, category: 'all', mine: mine === '1', userId: user.id })
+    const filtered = selectedCategories.length === 0 ? base : base.filter((p) => selectedCategories.includes(p.category))
     return sortByRating(filtered, ratingsMap)
-  }, [data, changes, deferredQ, category, mine, user.id, ratingsMap])
+  }, [data, changes, deferredQ, selectedCategories, mine, user.id, ratingsMap])
 
   const remove = async (id) => {
     setChanges((c) => ({ ...c, removed: [...c.removed, id] }))
@@ -212,13 +326,13 @@ export default function BoardPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 @2xl:flex-row">
+      <div className="mb-4 flex flex-col gap-3 @2xl:flex-row">
         <SearchField value={q} onChange={setQ} placeholder="Пошук на дошці…" label="Пошук на дошці" className="flex-1" />
+        <CategoryMultiSelect selectedCategories={selectedCategories} onChange={handleCategoriesChange} />
         <Chip active={mine === '1'} onClick={() => setMine(mine === '1' ? '' : '1')} className="h-11 rounded-control px-4">
           Мої оголошення
         </Chip>
       </div>
-      <ChipGroup label="Категорії" options={FILTER_OPTIONS} value={category} onChange={setCategory} className="mt-4 mb-4" />
 
       {error && (
         <p role="alert" className="mb-4 rounded-control border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger-fg">
@@ -236,7 +350,7 @@ export default function BoardPage() {
         <Card padding="none">
           <EmptyState
             icon={StickyNote}
-            title={q || category !== 'all' || mine ? 'Нічого не знайдено' : 'Дошка поки порожня'}
+            title={q || selectedCategories.length > 0 || mine ? 'Нічого не знайдено' : 'Дошка поки порожня'}
             description="Додайте перше оголошення — наприклад, збір на футбол чи пошук вокаліста."
             action={
               <Button leftIcon={Plus} onClick={() => setNewOpen(true)}>

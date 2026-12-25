@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarX2, ChevronLeft, ChevronRight, Plus, Star } from 'lucide-react'
+import { CalendarX2, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Star } from 'lucide-react'
 import { ContentWithAside } from '@/components/layout'
 import { CalendarMonth } from '@/components/features/events/CalendarMonth'
 import { CalendarWeek } from '@/components/features/events/CalendarWeek'
 import { CreateEventModal } from '@/components/features/events/CreateEventModal'
 import { EventCard } from '@/components/features/events/EventCard'
-import { Button, Card, Chip, EmptyState, IconButton, Select } from '@/components/ui'
+import { Button, Card, Chip, EmptyState, IconButton } from '@/components/ui'
 import { AccentListItem } from '@/components/widgets/AccentListItem'
 import { SearchField } from '@/components/widgets/SearchField'
-import { EVENT_TYPES, toOptions } from '@/constants/categories'
+import { EVENT_TYPES } from '@/constants/categories'
 import { tone } from '@/constants/theme'
 import { useActivity } from '@/hooks/useActivity'
 import { useAuth } from '@/hooks/useAuth'
@@ -40,7 +40,110 @@ const VIEWS = [
   { value: 'week', label: 'Тиждень' },
   { value: 'day', label: 'День' },
 ]
-const TYPE_OPTIONS = toOptions(EVENT_TYPES)
+
+const EVENT_TYPE_ENTRIES = Object.entries(EVENT_TYPES)
+
+function TypeMultiSelect({ selectedTypes, onChange }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const isAll = selectedTypes.length === 0
+
+  const toggleType = (key) => {
+    if (selectedTypes.includes(key)) {
+      onChange(selectedTypes.filter((t) => t !== key))
+    } else {
+      onChange([...selectedTypes, key])
+    }
+  }
+
+  const labelText = isAll
+    ? 'Усі'
+    : selectedTypes.length === 1
+      ? EVENT_TYPES[selectedTypes[0]]?.label ?? selectedTypes[0]
+      : `${selectedTypes.length} обрано`
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-11 w-full items-center justify-between gap-2 rounded-control border border-border bg-surface px-3.5 text-sm font-medium text-ink transition hover:border-border-strong @2xl:w-auto @2xl:min-w-[170px]"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+      >
+        <span className="truncate">
+          <span className="text-muted">Тип події: </span>
+          <span className="font-semibold">{labelText}</span>
+        </span>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-multiselectable="true"
+          className="absolute right-0 z-30 mt-2 w-56 rounded-card border border-border bg-surface p-1.5 shadow-xl"
+        >
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className={cn(
+              'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-surface-hover',
+              isAll && 'bg-primary/10 font-semibold text-ink',
+            )}
+          >
+            <span
+              className={cn(
+                'flex size-4 shrink-0 items-center justify-center rounded border',
+                isAll ? 'border-primary bg-primary text-white' : 'border-border-strong bg-transparent',
+              )}
+            >
+              {isAll && <Check className="size-3 stroke-[3]" />}
+            </span>
+            <span>Усі</span>
+          </button>
+
+          <div className="my-1 h-px bg-border" />
+
+          {EVENT_TYPE_ENTRIES.map(([key, t]) => {
+            const checked = selectedTypes.includes(key)
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleType(key)}
+                className={cn(
+                  'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-surface-hover',
+                  checked && 'bg-primary/10 font-medium text-ink',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex size-4 shrink-0 items-center justify-center rounded border',
+                    checked ? 'border-primary bg-primary text-white' : 'border-border-strong bg-transparent',
+                  )}
+                >
+                  {checked && <Check className="size-3 stroke-[3]" />}
+                </span>
+                <span className={cn('size-2 rounded-full', tone(t.tone).bar)} aria-hidden />
+                <span>{t.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function DayEvents({ events, onOpen, isGoing, ratingsMap = {}, emptyText = 'Подій цього дня немає' }) {
   if (events.length === 0) {
@@ -92,15 +195,30 @@ export default function EventsPage() {
     }
   }, [])
 
+  const selectedTypes = useMemo(() => {
+    if (!type || type === 'all') return []
+    return type.split(',').filter((k) => EVENT_TYPES[k])
+  }, [type])
+
+  const handleTypesChange = (nextTypes) => {
+    setType(nextTypes.length === 0 ? 'all' : nextTypes.join(','))
+  }
+
   const [today] = useState(() => startOfDay(new Date()))
   const selected = parseDayKey(dateParam) ?? today
   const select = (d) => setDateParam(dayKey(d) === dayKey(today) ? '' : dayKey(d))
 
-  const filtered = useMemo(
-    () =>
-      filterEvents(withSharedEvents(myEvents), { q, type, onlyGoing: mine === '1', goingIds: goingEvents, userId: user.id }),
-    [myEvents, q, type, mine, goingEvents, user.id],
-  )
+  const filtered = useMemo(() => {
+    const base = filterEvents(withSharedEvents(myEvents), {
+      q,
+      type: 'all',
+      onlyGoing: mine === '1',
+      goingIds: goingEvents,
+      userId: user.id,
+    })
+    if (selectedTypes.length === 0) return base
+    return base.filter((e) => selectedTypes.includes(e.type))
+  }, [myEvents, q, selectedTypes, mine, goingEvents, user.id])
 
   const eventsByDay = useMemo(() => {
     const map = new Map()
@@ -187,7 +305,7 @@ export default function EventsPage() {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 @2xl:flex-row">
           <SearchField value={q} onChange={setQ} placeholder="Пошук подій…" label="Пошук подій" className="flex-1" />
-          <Select label="Тип події" options={TYPE_OPTIONS} value={type} onChange={setType} />
+          <TypeMultiSelect selectedTypes={selectedTypes} onChange={handleTypesChange} />
           <Chip active={mine === '1'} onClick={() => setMine(mine === '1' ? '' : '1')} className="h-11 rounded-control px-4">
             Мої події
             <span className="rounded-full bg-black/15 px-1.5 text-xs font-bold">{goingEvents.length + myEvents.filter((e) => e.ownerId === user.id).length}</span>
