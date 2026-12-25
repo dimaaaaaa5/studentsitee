@@ -1,5 +1,5 @@
-import { useDeferredValue, useMemo, useState } from 'react'
-import { CalendarClock, MapPin, MessageSquare, Plus, Send, StickyNote, Trash2 } from 'lucide-react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { CalendarClock, MapPin, MessageSquare, Plus, Send, Star, StickyNote, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ReportButton } from '@/components/features/board/ReportDialog'
 import { PageHeader } from '@/components/layout'
@@ -14,7 +14,9 @@ import { useOnlineIds } from '@/hooks/useOnline'
 import { useQueryState } from '@/hooks/useQueryState'
 import { createBoardPost, deleteBoardPost, filterBoardPosts, getBoardPosts } from '@/services/boardService'
 import { openDirectConversation } from '@/services/messagesService'
+import { getRatingsMap, sortByRating } from '@/services/ratingsService'
 import { formatRelative } from '@/utils/date'
+import ContentRating from '@/components/ContentRating'
 
 const FILTER_OPTIONS = toOptions(BOARD_CATEGORIES)
 const CATEGORY_OPTIONS = Object.entries(BOARD_CATEGORIES).map(([value, c]) => ({ value, label: c.label }))
@@ -75,7 +77,7 @@ function NewPostModal({ open, onClose, onCreated }) {
   )
 }
 
-function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) {
+function BoardCard({ post: p, ratingStat, canDelete, isMine, online, onDelete, onMessage }) {
   const cat = BOARD_CATEGORIES[p.category] ?? BOARD_CATEGORIES.other
   const [confirm, setConfirm] = useState(false)
   return (
@@ -84,9 +86,18 @@ function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) 
         <Badge tone={cat.tone} icon={cat.icon}>
           {cat.short ?? cat.label}
         </Badge>
-        <time dateTime={p.createdAt} className="text-xs text-subtle">
-          {formatRelative(p.createdAt)}
-        </time>
+        <div className="flex items-center gap-2">
+          {ratingStat && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2 py-0.5 text-[11px] font-bold text-amber-400">
+              <Star className="size-3 fill-amber-400 text-amber-400" />
+              <span>{ratingStat.avg.toFixed(1)}</span>
+              <span className="font-medium text-slate-300">({ratingStat.count})</span>
+            </span>
+          )}
+          <time dateTime={p.createdAt} className="text-xs text-subtle">
+            {formatRelative(p.createdAt)}
+          </time>
+        </div>
       </div>
       <h2 className="mt-3 text-lg font-bold break-words">{p.title}</h2>
       {p.text && <p className="mt-2 text-sm leading-relaxed break-words whitespace-pre-line text-fg/90">{p.text}</p>}
@@ -96,33 +107,34 @@ function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) 
           items={[p.schedule && { icon: CalendarClock, label: p.schedule }, p.location && { icon: MapPin, label: p.location }, p.contact && { icon: Send, label: p.contact }]}
         />
       )}
+      <ContentRating targetType="board" targetId={p.id} targetTitle={p.title} />
       {/* Автор окремим рядком, дії під ним — вміщається навіть у вузькій картці (3 колонки). */}
       <div className="mt-auto pt-4">
-      <div className="flex flex-col gap-2 border-t border-line pt-3">
-        <Link to={isMine ? '/profile' : `/students/${p.ownerId}`} className="flex min-w-0 items-center gap-2 self-start rounded-control hover:underline">
-          <Avatar name={p.author.name} src={p.author.avatarUrl} tone={p.author.avatarTone} size="xs" status={online ? 'online' : undefined} />
-          <span className="truncate text-sm font-medium">{isMine ? 'Ви' : p.author.name}</span>
-        </Link>
-        <div className="flex items-center gap-1">
-          {!isMine && (
-            <Button size="sm" variant="soft" leftIcon={MessageSquare} onClick={onMessage} className="mr-auto">
-              Написати
-            </Button>
-          )}
-          {!isMine && <ReportButton kind="post" item={p} iconOnly />}
-          {canDelete && (
-            <IconButton
-              icon={Trash2}
-              label="Видалити оголошення"
-              title="Видалити"
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirm(true)}
-              className={isMine ? 'ml-auto text-danger-fg hover:bg-danger/10' : 'text-danger-fg hover:bg-danger/10'}
-            />
-          )}
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <Link to={isMine ? '/profile' : `/students/${p.ownerId}`} className="flex min-w-0 items-center gap-2 self-start rounded-control hover:underline">
+            <Avatar name={p.author.name} src={p.author.avatarUrl} tone={p.author.avatarTone} size="xs" status={online ? 'online' : undefined} />
+            <span className="truncate text-sm font-medium">{isMine ? 'Ви' : p.author.name}</span>
+          </Link>
+          <div className="flex items-center gap-1">
+            {!isMine && (
+              <Button size="sm" variant="soft" leftIcon={MessageSquare} onClick={onMessage} className="mr-auto">
+                Написати
+              </Button>
+            )}
+            {!isMine && <ReportButton kind="post" item={p} iconOnly />}
+            {canDelete && (
+              <IconButton
+                icon={Trash2}
+                label="Видалити оголошення"
+                title="Видалити"
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirm(true)}
+                className={isMine ? 'ml-auto text-danger-fg hover:bg-danger/10' : 'text-danger-fg hover:bg-danger/10'}
+              />
+            )}
+          </div>
         </div>
-      </div>
       </div>
       <ConfirmDialog
         open={confirm}
@@ -149,14 +161,26 @@ export default function BoardPage() {
   const [mine, setMine] = useQueryState('mine')
   const [newOpen, setNewOpen] = useState(false)
   const [error, setError] = useState('')
+  const [ratingsMap, setRatingsMap] = useState({})
   const { data, loading } = useAsync(getBoardPosts)
   const [changes, setChanges] = useState({ added: [], removed: [] })
   const deferredQ = useDeferredValue(q)
 
+  useEffect(() => {
+    let active = true
+    getRatingsMap('board').then((map) => {
+      if (active) setRatingsMap(map)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const posts = useMemo(() => {
     const all = [...changes.added, ...(data ?? [])].filter((p) => !changes.removed.includes(p.id))
-    return filterBoardPosts(all, { q: deferredQ, category, mine: mine === '1', userId: user.id })
-  }, [data, changes, deferredQ, category, mine, user.id])
+    const filtered = filterBoardPosts(all, { q: deferredQ, category, mine: mine === '1', userId: user.id })
+    return sortByRating(filtered, ratingsMap)
+  }, [data, changes, deferredQ, category, mine, user.id, ratingsMap])
 
   const remove = async (id) => {
     setChanges((c) => ({ ...c, removed: [...c.removed, id] }))
@@ -227,6 +251,7 @@ export default function BoardPage() {
             <BoardCard
               key={p.id}
               post={p}
+              ratingStat={ratingsMap[String(p.id)]}
               isMine={p.ownerId === user.id}
               canDelete={p.ownerId === user.id || user.isStaff}
               online={online.has(p.ownerId)}

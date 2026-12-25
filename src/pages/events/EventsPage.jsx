@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarX2, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarX2, ChevronLeft, ChevronRight, Plus, Star } from 'lucide-react'
 import { ContentWithAside } from '@/components/layout'
 import { CalendarMonth } from '@/components/features/events/CalendarMonth'
 import { CalendarWeek } from '@/components/features/events/CalendarWeek'
@@ -17,6 +17,7 @@ import { usePreview } from '@/hooks/usePreview'
 import { useQueryState } from '@/hooks/useQueryState'
 import { useStore } from '@/hooks/useStore'
 import { eventsStore, filterEvents, withSharedEvents } from '@/services/eventsService'
+import { getRatingsMap, sortByRating } from '@/services/ratingsService'
 import { cn } from '@/utils/cn'
 import { nextSearchParams } from '@/utils/searchParams'
 import {
@@ -41,7 +42,7 @@ const VIEWS = [
 ]
 const TYPE_OPTIONS = toOptions(EVENT_TYPES)
 
-function DayEvents({ events, onOpen, isGoing, emptyText = 'Подій цього дня немає' }) {
+function DayEvents({ events, onOpen, isGoing, ratingsMap = {}, emptyText = 'Подій цього дня немає' }) {
   if (events.length === 0) {
     return (
       <Card padding="none" className="border-dashed">
@@ -49,7 +50,21 @@ function DayEvents({ events, onOpen, isGoing, emptyText = 'Подій цього
       </Card>
     )
   }
-  return events.map((e) => <EventCard key={e.id} event={e} going={isGoing(e.id)} onOpen={onOpen} />)
+  return events.map((e) => {
+    const stat = ratingsMap[String(e.id)]
+    return (
+      <div key={e.id} className="relative h-full">
+        <EventCard event={e} going={isGoing(e.id)} onOpen={onOpen} />
+        {stat && (
+          <div className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2 py-0.5 text-[11px] font-bold text-amber-400 backdrop-blur-sm">
+            <Star className="size-3 fill-amber-400 text-amber-400" />
+            <span>{stat.avg.toFixed(1)}</span>
+            <span className="font-medium text-slate-300">({stat.count})</span>
+          </div>
+        )}
+      </div>
+    )
+  })
 }
 
 /** Події (slide 4): month / week / day calendar, filters, selected-day panel, upcoming list. */
@@ -61,10 +76,21 @@ export default function EventsPage() {
   const [q, setQ] = useQueryState('q')
   const [mine, setMine] = useQueryState('mine')
   const [createOpen, setCreateOpen] = useState(false)
+  const [ratingsMap, setRatingsMap] = useState({})
 
   const myEvents = useStore(eventsStore)
   const { goingEvents, isGoing } = useActivity()
   const { openPreview } = usePreview()
+
+  useEffect(() => {
+    let active = true
+    getRatingsMap('event').then((map) => {
+      if (active) setRatingsMap(map)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const [today] = useState(() => startOfDay(new Date()))
   const selected = parseDayKey(dateParam) ?? today
@@ -85,8 +111,14 @@ export default function EventsPage() {
     return map
   }, [filtered])
 
-  const dayEvents = eventsByDay.get(dayKey(selected)) ?? []
-  const upcoming = filtered.filter((e) => new Date(e.startsAt) >= today).slice(0, 5)
+  const dayEvents = useMemo(
+    () => sortByRating(eventsByDay.get(dayKey(selected)) ?? [], ratingsMap),
+    [eventsByDay, selected, ratingsMap],
+  )
+  const upcoming = useMemo(
+    () => sortByRating(filtered.filter((e) => new Date(e.startsAt) >= today), ratingsMap).slice(0, 5),
+    [filtered, today, ratingsMap],
+  )
   const openEvent = (e) => openPreview('event', e.id)
   const [, setParams] = useSearchParams()
   // Jump to the event's day and open it in one URL update (two separate updates would race).
@@ -122,7 +154,7 @@ export default function EventsPage() {
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
-          <DayEvents events={dayEvents} onOpen={openEvent} isGoing={isGoing} />
+          <DayEvents events={dayEvents} onOpen={openEvent} isGoing={isGoing} ratingsMap={ratingsMap} />
         </div>
       </section>
       <Card as="section" aria-label="Найближчі події" className="p-5">
@@ -131,15 +163,18 @@ export default function EventsPage() {
           <p className="text-sm text-muted">Немає подій за обраними фільтрами.</p>
         ) : (
           <ul className="-mx-2 flex flex-col gap-1">
-            {upcoming.map((e) => (
-              <AccentListItem
-                key={e.id}
-                tone={EVENT_TYPES[e.type].tone}
-                title={e.title}
-                meta={`${formatShortDate(e.startsAt)}, ${formatTime(e.startsAt)}`}
-                onClick={() => selectAndOpen(e)}
-              />
-            ))}
+            {upcoming.map((e) => {
+              const stat = ratingsMap[String(e.id)]
+              return (
+                <AccentListItem
+                  key={e.id}
+                  tone={EVENT_TYPES[e.type].tone}
+                  title={e.title}
+                  meta={`${formatShortDate(e.startsAt)}, ${formatTime(e.startsAt)}${stat ? ` · ★ ${stat.avg.toFixed(1)}` : ''}`}
+                  onClick={() => selectAndOpen(e)}
+                />
+              )
+            })}
           </ul>
         )}
       </Card>
@@ -198,7 +233,7 @@ export default function EventsPage() {
           )}
           {view === 'day' && (
             <div className={cn('grid gap-3 @2xl:grid-cols-2')}>
-              <DayEvents events={dayEvents} onOpen={openEvent} isGoing={isGoing} />
+              <DayEvents events={dayEvents} onOpen={openEvent} isGoing={isGoing} ratingsMap={ratingsMap} />
             </div>
           )}
 
