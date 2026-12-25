@@ -1,5 +1,5 @@
-import { useDeferredValue, useMemo, useState } from 'react'
-import { Megaphone, Plus, SlidersHorizontal } from 'lucide-react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Megaphone, Plus, SlidersHorizontal, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/layout'
 import { AnnouncementCard } from '@/components/features/announcements/AnnouncementCard'
@@ -20,31 +20,56 @@ import {
   filterAnnouncements,
   getAnnouncements,
 } from '@/services/announcementsService'
+import { getRatingsMap, sortByRating } from '@/services/ratingsService'
 
 const CATEGORY_OPTIONS = toOptions(ANNOUNCEMENT_CATEGORIES)
 const FILTER_KEYS = ['q', 'category', 'sort', 'period', 'author', 'pinned']
+const SORT_OPTIONS = [
+  { value: 'rating', label: 'За рейтингом' },
+  ...ANNOUNCEMENT_SORTS.filter((o) => o.value !== 'rating'),
+]
 
 /** Оголошення (slide 3). All filters live in the URL so they survive Back and can be shared. */
 export default function AnnouncementsPage() {
   const { user } = useAuth()
   const [q, setQ] = useQueryState('q')
   const [category, setCategory] = useQueryState('category', 'all')
-  const [sort, setSort] = useQueryState('sort', 'new')
+  const [sort, setSort] = useQueryState('sort', 'rating')
   const [period, setPeriod] = useQueryState('period', 'all')
   const [authorType, setAuthorType] = useQueryState('author', 'all')
   const [pinned, setPinned] = useQueryState('pinned')
   const resetFilters = useResetQuery(FILTER_KEYS)
   const [showMore, setShowMore] = useState(authorType !== 'all' || pinned === '1')
+  const [ratingsMap, setRatingsMap] = useState({})
 
   const { data, loading } = useAsync(getAnnouncements)
   const deferredQ = useDeferredValue(q)
   const { isViewed } = useActivity()
   const returnState = useReturnState()
 
-  const results = useMemo(
-    () => (data ? filterAnnouncements(data, { q: deferredQ, category, sort, period, authorType, pinnedOnly: pinned === '1' }) : []),
-    [data, deferredQ, category, sort, period, authorType, pinned],
-  )
+  useEffect(() => {
+    let active = true
+    getRatingsMap('announcement').then((map) => {
+      if (active) setRatingsMap(map)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const results = useMemo(() => {
+    if (!data) return []
+    const baseSort = sort === 'rating' ? 'new' : sort
+    const filtered = filterAnnouncements(data, {
+      q: deferredQ,
+      category,
+      sort: baseSort,
+      period,
+      authorType,
+      pinnedOnly: pinned === '1',
+    })
+    return sort === 'rating' ? sortByRating(filtered, ratingsMap) : filtered
+  }, [data, deferredQ, category, sort, period, authorType, pinned, ratingsMap])
 
   const advancedCount = (authorType !== 'all' ? 1 : 0) + (pinned === '1' ? 1 : 0)
   const isFiltered = Boolean(q) || category !== 'all' || period !== 'all' || advancedCount > 0
@@ -66,7 +91,7 @@ export default function AnnouncementsPage() {
       <div className="flex flex-col gap-3 @3xl:flex-row">
         <SearchField value={q} onChange={setQ} placeholder="Пошук за назвою або ключовим словом…" label="Пошук оголошень" className="flex-1" />
         <div className="flex flex-wrap gap-3">
-          <Select label="Сортування" options={ANNOUNCEMENT_SORTS} value={sort} onChange={setSort} />
+          <Select label="Сортування" options={SORT_OPTIONS} value={sort} onChange={setSort} />
           <Select label="Період" options={ANNOUNCEMENT_PERIODS} value={period} onChange={setPeriod} />
           <Button
             leftIcon={SlidersHorizontal}
@@ -115,7 +140,21 @@ export default function AnnouncementsPage() {
             }
           />
         }
-        renderItem={(a) => <AnnouncementCard announcement={a} views={a.views + (isViewed(a.id) ? 1 : 0)} linkState={returnState} />}
+        renderItem={(a) => {
+          const stat = ratingsMap[String(a.id)]
+          return (
+            <div className="relative h-full">
+              <AnnouncementCard announcement={a} views={a.views + (isViewed(a.id) ? 1 : 0)} linkState={returnState} />
+              {stat && (
+                <div className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-bold text-amber-400 backdrop-blur-sm">
+                  <Star className="size-3.5 fill-amber-400 text-amber-400" />
+                  <span>{stat.avg.toFixed(1)}</span>
+                  <span className="text-slate-300 font-medium">({stat.count})</span>
+                </div>
+              )}
+            </div>
+          )
+        }}
       />
     </>
   )

@@ -17,6 +17,7 @@ import { useNotifications } from '@/hooks/useNotifications'
 import { deleteAnnouncement, getAnnouncement, getRelatedAnnouncements } from '@/services/announcementsService'
 import { formatDayMonth, formatLongDate, formatShortDate, formatTime } from '@/utils/date'
 import { formatCount, plural } from '@/utils/format'
+import ContentRating from '@/components/ContentRating'
 
 /** Staff can delete announcements. */
 function DeleteAnnouncement({ item }) {
@@ -228,6 +229,10 @@ export default function AnnouncementDetailPage() {
               {item.body.map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
+            </div>
+
+            <div className="mt-6 border-t border-line pt-4">
+              <ContentRating targetType="announcement" targetId={item.id} targetTitle={item.title} />
             </div>
           </div>
         </Card>

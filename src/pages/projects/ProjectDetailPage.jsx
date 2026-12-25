@@ -17,6 +17,7 @@ import { deleteMyProject, getProject, projectsStore, updateMyProject } from '@/s
 import { cn } from '@/utils/cn'
 import { formatDayMonth, formatRelative } from '@/utils/date'
 import { plural } from '@/utils/format'
+import ContentRating from '@/components/ContentRating'
 
 const STATUS_OPTIONS = Object.entries(PROJECT_STATUS).map(([value, s]) => ({ value, label: s.label }))
 
@@ -156,6 +157,9 @@ export default function ProjectDetailPage() {
               <div className="mt-6">
                 {isOwner ? <OwnerControls project={project} /> : joinAction}
                 <ReportButton key={project.id} kind="project" item={project} />
+              </div>
+              <div className="mt-6 border-t border-line pt-4">
+                <ContentRating targetType="project" targetId={project.id} targetTitle={project.title} />
               </div>
             </div>
           </Card>
