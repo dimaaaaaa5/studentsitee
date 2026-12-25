@@ -5,7 +5,16 @@ import { BackLink, PageHeader } from '@/components/layout'
 import { AvatarEditor } from '@/components/features/profile/AvatarEditor'
 import { Button, Card, Field, Input, Select, TagInput, Textarea } from '@/components/ui'
 import { SKILL_SUGGESTIONS } from '@/constants/projects'
-import { departmentOptions, instituteOptions, INTEREST_SUGGESTIONS, STUDY_YEARS } from '@/constants/university'
+import {
+  departmentOptions,
+  formatStudyYear,
+  getDepartmentName,
+  getInstitute,
+  instituteOptions,
+  INTEREST_SUGGESTIONS,
+  STUDY_YEARS,
+  studyFromEmail,
+} from '@/constants/university'
 import { useAuth } from '@/hooks/useAuth'
 
 const FIELDS = ['firstName', 'lastName', 'institute', 'department', 'year', 'specialty', 'group', 'bio', 'skills', 'interests', 'telegram', 'phone', 'contactEmail', 'avatarTone', 'avatarUrl']
@@ -25,7 +34,26 @@ export default function ProfileEditPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const welcome = params.get('welcome') === '1'
-  const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((f) => [f, f === 'year' ? String(user[f]) : (user[f] ?? '')])))
+
+  const detected = studyFromEmail(user.email)
+  const lockInstitute = Boolean(detected.institute)
+  const lockDepartment = Boolean(detected.department)
+  const lockYear = Boolean(detected.year)
+  const lockSpecialty = Boolean(detected.specialty)
+
+  const [values, setValues] = useState(() => {
+    const base = Object.fromEntries(
+      FIELDS.map((f) => [f, f === 'year' ? String(user[f] ?? '') : (user[f] ?? '')]),
+    )
+    return {
+      ...base,
+      institute: detected.institute || base.institute,
+      department: detected.department || base.department,
+      year: detected.year ? String(detected.year) : base.year,
+      specialty: detected.specialty || base.specialty,
+    }
+  })
+
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
 
@@ -35,8 +63,6 @@ export default function ProfileEditPage() {
   }
   const patch = (obj) => setValues((v) => ({ ...v, ...obj }))
 
-  // Фото зберігається одразу (як на більшості сайтів), а не лише після «Зберегти»,
-  // щоб аватар у шапці оновився відразу і не зникав, якщо вийти зі сторінки.
   const changeAvatar = async (obj) => {
     if ('avatarUrl' in obj) await updateProfile({ avatarUrl: obj.avatarUrl })
     patch(obj)
@@ -58,13 +84,15 @@ export default function ProfileEditPage() {
     setSaving(true)
     try {
       await updateProfile({
-      ...values,
-      firstName: values.firstName.trim(),
-      lastName: values.lastName.trim(),
-      specialty: values.specialty.trim(),
-      group: values.group.trim().toUpperCase(),
-      bio: values.bio.trim(),
-      year: Number(values.year),
+        ...values,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        institute: detected.institute || values.institute,
+        department: detected.department || values.department,
+        specialty: (detected.specialty || values.specialty).trim(),
+        group: values.group.trim().toUpperCase(),
+        bio: values.bio.trim(),
+        year: Number(detected.year || values.year),
       })
     } catch (err) {
       setErrors({ form: err.message })
@@ -74,12 +102,15 @@ export default function ProfileEditPage() {
     navigate('/profile', { replace: true, state: { message: welcome ? 'Профіль створено. Ласкаво просимо до LP Community!' : 'Зміни збережено.' } })
   }
 
+  const instObj = getInstitute(values.institute)
+  const deptName = getDepartmentName(values.institute, values.department)
+
   return (
     <>
       {!welcome && <BackLink to="/profile">Профіль</BackLink>}
       <PageHeader
         title={welcome ? `Вітаємо, ${user.firstNameVocative}!` : 'Редагування профілю'}
-        description={welcome ? 'Інститут і курс ми заповнили з корпоративної пошти. Додайте номер групи й розкажіть трохи про себе.' : 'Ці дані бачать інші студенти.'}
+        description={welcome ? 'Навчання ми заповнили з корпоративної пошти. Перевірте групу й розкажіть трохи про себе.' : 'Ці дані бачать інші студенти.'}
       />
       <form onSubmit={handleSubmit} noValidate className="flex max-w-3xl flex-col gap-5">
         <Section title="Фото та ім’я">
@@ -90,25 +121,88 @@ export default function ProfileEditPage() {
           </div>
         </Section>
 
-        <Section title="Навчання">
-          <Field id="profile-institute" label="Інститут (факультет)">
-            <Select options={instituteOptions()} value={values.institute} onChange={set('institute')} className="[&>button]:w-full [&>button]:whitespace-normal [&>button]:text-left [&_[role=listbox]]:w-full" />
-          </Field>
-          <Field id="profile-department" label="Кафедра">
-            <Select
-              options={[{ value: '', label: 'Не вказано' }, ...departmentOptions(values.institute)]}
-              value={values.department}
-              onChange={set('department')}
-              className="[&>button]:w-full [&_[role=listbox]]:w-full"
+        <Section
+          title="Навчання"
+          description={
+            lockInstitute || lockYear
+              ? 'Поля, визначені за корпоративною поштою, заповнені автоматично та заблоковані від змін.'
+              : undefined
+          }
+        >
+          {lockInstitute ? (
+            <Input
+              label="Інститут (факультет)"
+              value={instObj ? `${instObj.short} — ${instObj.name}` : values.institute}
+              readOnly
+              disabled
+              hint="Визначено автоматично з корпоративної пошти."
             />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field id="profile-year" label="Курс">
-              <Select options={STUDY_YEARS} value={values.year} onChange={set('year')} className="[&>button]:w-full" />
+          ) : (
+            <Field id="profile-institute" label="Інститут (факультет)">
+              <Select
+                options={instituteOptions()}
+                value={values.institute}
+                onChange={set('institute')}
+                className="[&>button]:w-full [&>button]:whitespace-normal [&>button]:text-left [&_[role=listbox]]:w-full"
+              />
             </Field>
-            <Input label="Спеціальність" placeholder="Комп’ютерні науки" value={values.specialty} onChange={(e) => set('specialty')(e.target.value)} maxLength={60} className="sm:col-span-2" />
+          )}
+
+          {lockDepartment ? (
+            <Input
+              label="Кафедра"
+              value={deptName ? `Кафедра ${deptName.toLowerCase()}` : values.department}
+              readOnly
+              disabled
+              hint="Визначено автоматично з корпоративної пошти."
+            />
+          ) : (
+            <Field id="profile-department" label="Кафедра">
+              <Select
+                options={[{ value: '', label: 'Не вказано' }, ...departmentOptions(values.institute)]}
+                value={values.department}
+                onChange={set('department')}
+                className="[&>button]:w-full [&_[role=listbox]]:w-full"
+              />
+            </Field>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {lockYear ? (
+              <Input
+                label="Курс"
+                value={formatStudyYear(values.year)}
+                readOnly
+                disabled
+                hint="Визначено з року вступу."
+              />
+            ) : (
+              <Field id="profile-year" label="Курс">
+                <Select options={STUDY_YEARS} value={values.year} onChange={set('year')} className="[&>button]:w-full" />
+              </Field>
+            )}
+
+            <Input
+              label="Спеціальність"
+              placeholder="Комп’ютерні науки"
+              value={values.specialty}
+              onChange={(e) => set('specialty')(e.target.value)}
+              readOnly={lockSpecialty}
+              disabled={lockSpecialty}
+              hint={lockSpecialty ? 'Визначено автоматично.' : undefined}
+              maxLength={60}
+              className="sm:col-span-2"
+            />
           </div>
-          <Input label="Група" placeholder="КН-11" value={values.group} onChange={(e) => set('group')(e.target.value)} maxLength={12} className="sm:max-w-48" />
+
+          <Input
+            label="Група"
+            placeholder="ІР-14"
+            value={values.group}
+            onChange={(e) => set('group')(e.target.value)}
+            maxLength={12}
+            className="sm:max-w-48"
+          />
         </Section>
 
         <Section title="Про себе">

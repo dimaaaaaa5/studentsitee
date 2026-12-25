@@ -228,26 +228,49 @@ async function sessionUserId() {
 
 const TONES = ['violet', 'primary', 'green', 'orange', 'pink', 'cyan']
 
-export async function completeRegistration({ firstName, lastName, password }) {
+export async function completeRegistration({
+  firstName,
+  lastName,
+  password,
+  institute,
+  department,
+  group,
+  year,
+  specialty,
+}) {
   if (!isPasswordValid(password)) throw new AuthError('weak-password', 'Пароль не відповідає вимогам.')
   const userId = await sessionUserId()
   const names = { first_name: firstName.trim(), last_name: lastName.trim() }
   const { data: s } = await supabase.auth.getSession()
   const study = studyFromEmail(s.session.user.email)
 
-  const { error } = await supabase.auth.updateUser({ password, data: { ...names, pending_registration: false } })
+  const resolvedInstitute = institute || study.institute || ''
+  const resolvedDepartment = department ?? study.department ?? ''
+  const resolvedGroup = (group || '').trim().toUpperCase()
+  const resolvedYear = year || study.year
+  const resolvedSpecialty = specialty || study.specialty
+
+  const { error } = await supabase.auth.updateUser({
+    password,
+    data: { ...names, pending_registration: false },
+  })
   if (error) throw authError(error)
+
   const { error: profileError } = await supabase
     .from('profiles')
     .update({
       ...names,
       avatar_tone: TONES[Math.floor(Math.random() * TONES.length)],
-      ...(study.institute && { institute: study.institute, department: study.department ?? '' }),
-      ...(study.specialty && { specialty: study.specialty }),
-      ...(study.year && { year: study.year }),
+      ...(resolvedInstitute && { institute: resolvedInstitute, department: resolvedDepartment }),
+      ...(resolvedGroup && { group_code: resolvedGroup }),
+      ...(resolvedSpecialty && { specialty: resolvedSpecialty }),
+      ...(resolvedYear && { year: resolvedYear }),
     })
     .eq('id', userId)
-  if (profileError) throw new AuthError('profile', 'Акаунт створено, але не вдалося зберегти ім’я. Змініть його в профілі.')
+
+  if (profileError) {
+    throw new AuthError('profile', 'Акаунт створено, але не вдалося зберегти дані профілю. Змініть їх у профілі.')
+  }
   return loadProfile(userId)
 }
 
