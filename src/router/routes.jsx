@@ -4,6 +4,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import RouteError from '@/pages/errors/RouteError'
 import { GuestRoute, ProtectedRoute } from './ProtectedRoute'
+import Diary from '@/pages/Diary'
 
 // Code-split each page: the chunk loads on first navigation.
 const page = (importer) => () => importer().then((m) => ({ Component: m.default }))
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
               { path: 'profile/edit', handle: { title: 'Редагування профілю' }, lazy: page(() => import('@/pages/profile/ProfileEditPage')) },
               { path: 'students/:id', handle: { title: 'Профіль студента' }, lazy: page(() => import('@/pages/profile/StudentProfilePage')) },
               { path: 'settings', handle: { title: 'Налаштування' }, lazy: page(() => import('@/pages/settings/SettingsPage')) },
+              { path: 'diary', handle: { title: 'Електронний щоденник' }, element: <Diary /> },
               // Сторінка компонентів для розробників — лише в режимі розробки.
               ...(import.meta.env.DEV ? [{ path: 'ui-kit', handle: { title: 'UI Kit' }, lazy: page(() => import('@/pages/ui-kit/UiKitPage')) }] : []),
               { path: '*', handle: { title: 'Сторінку не знайдено' }, lazy: page(() => import('@/pages/errors/NotFoundPage')) },

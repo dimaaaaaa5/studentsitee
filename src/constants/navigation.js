@@ -8,6 +8,8 @@ import {
   Menu,
   MessageSquare,
   MessageSquareHeart,
+  NotebookPen,
+  ShieldBan,
   StickyNote,
   MapPin,
 } from 'lucide-react'
@@ -18,6 +20,7 @@ export const MAIN_NAV = [
   { to: '/board', label: 'Студ-дошка', icon: StickyNote },
   { to: '/messages', label: 'Повідомлення', icon: MessageSquare },
   { to: '/study', label: 'Навчання', icon: BookOpen },
+  { to: '/diary', label: 'Електронний щоденник', icon: NotebookPen },
   { to: '/projects', label: 'Проєкти', icon: FolderKanban },
   { to: '/events', label: 'Події', icon: CalendarDays },
   { to: '/map', label: 'Навігатор', icon: MapPin },
@@ -34,4 +37,3 @@ export const BOTTOM_NAV = [nav('/'), nav('/board'), nav('/events'), nav('/messag
 
 export const APP_NAME = 'LP Community'
 export const APP_TAGLINE = 'Студентська спільнота'
-
