@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CalendarDays, Clock, Crown, FolderKanban, LogOut, Search, Trash2, UserPlus, Users } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BackLink, ContentWithAside } from '@/components/layout'
@@ -12,6 +12,7 @@ import { useActivity } from '@/hooks/useActivity'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useAuth } from '@/hooks/useAuth'
+import { useNotifications } from '@/hooks/useNotifications'
 import { useStore } from '@/hooks/useStore'
 import { deleteMyProject, getProject, projectsStore, updateMyProject } from '@/services/projectsService'
 import { cn } from '@/utils/cn'
@@ -50,6 +51,7 @@ function OwnerControls({ project }) {
 export default function ProjectDetailPage() {
   const { id } = useParams()
   const { user } = useAuth()
+  const { markTargetRead } = useNotifications()
   const stored = useStore(projectsStore).find((p) => p.id === id)
   const { data, loading, error } = useAsync(() => getProject(id), id)
   const { isProjectMember, toggleProject } = useActivity()
@@ -58,6 +60,10 @@ export default function ProjectDetailPage() {
   const project = stored ?? (data?.ownerId ? undefined : data)
   const fullName = user.fullName
   useDocumentTitle(project?.title)
+
+  useEffect(() => {
+    if (project) markTargetRead('project', project.id)
+  }, [project, markTargetRead])
 
   if (loading && !stored) {
     return (
