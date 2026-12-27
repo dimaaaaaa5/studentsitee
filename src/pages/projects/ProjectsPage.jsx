@@ -1,5 +1,5 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { FolderKanban, Plus, Star } from 'lucide-react'
+import { useDeferredValue, useMemo } from 'react'
+import { FolderKanban, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/layout'
 import { ProjectCard } from '@/components/features/projects/ProjectCard'
@@ -16,23 +16,17 @@ import { useQueryState, useResetQuery } from '@/hooks/useQueryState'
 import { useReturnState } from '@/hooks/useReturnState'
 import { useStore } from '@/hooks/useStore'
 import { filterProjects, getAllSkills, getProjects, PROJECT_SORTS, projectsStore } from '@/services/projectsService'
-import { getRatingsMap, sortByRating } from '@/services/ratingsService'
-
 const STATUS_OPTIONS = toOptions(PROJECT_STATUS)
 const FILTER_KEYS = ['q', 'status', 'skill', 'sort', 'mine']
-const SORT_OPTIONS = [
-  { value: 'rating', label: 'За рейтингом' },
-  ...PROJECT_SORTS.filter((o) => o.value !== 'rating'),
-]
+const SORT_OPTIONS = PROJECT_SORTS
 
 export default function ProjectsPage() {
   const [q, setQ] = useQueryState('q')
   const [status, setStatus] = useQueryState('status', 'all')
   const [skill, setSkill] = useQueryState('skill', 'all')
-  const [sort, setSort] = useQueryState('sort', 'rating')
+  const [sort, setSort] = useQueryState('sort', 'updated')
   const [mine, setMine] = useQueryState('mine')
   const resetFilters = useResetQuery(FILTER_KEYS)
-  const [ratingsMap, setRatingsMap] = useState({})
 
   const { data, loading } = useAsync(getProjects)
   const storeProjects = useStore(projectsStore) // live: projects created in this browser
@@ -41,31 +35,19 @@ export default function ProjectsPage() {
   const deferredQ = useDeferredValue(q)
   const returnState = useReturnState()
 
-  useEffect(() => {
-    let active = true
-    getRatingsMap('project').then((map) => {
-      if (active) setRatingsMap(map)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-
   const all = useMemo(() => (data ? [...storeProjects, ...data.filter((p) => !p.ownerId)] : []), [data, storeProjects])
   const skillOptions = useMemo(() => [{ value: 'all', label: 'Усі' }, ...getAllSkills(all).map((s) => ({ value: s, label: s }))], [all])
   const results = useMemo(() => {
-    const baseSort = sort === 'rating' ? 'updated' : sort
-    const filtered = filterProjects(all, {
+    return filterProjects(all, {
       q: deferredQ,
       status,
       skill,
-      sort: baseSort,
+      sort,
       onlyMine: mine === '1',
       memberIds: joinedProjects,
       userId: user.id,
     })
-    return sort === 'rating' ? sortByRating(filtered, ratingsMap) : filtered
-  }, [all, deferredQ, status, skill, sort, mine, joinedProjects, user.id, ratingsMap])
+  }, [all, deferredQ, status, skill, sort, mine, joinedProjects, user.id])
   const myCount = storeProjects.filter((p) => p.ownerId === user.id).length + joinedProjects.length
   const isFiltered = Boolean(q) || status !== 'all' || skill !== 'all' || mine === '1'
 
@@ -123,17 +105,9 @@ export default function ProjectsPage() {
           />
         }
         renderItem={(p) => {
-          const stat = ratingsMap[String(p.id)]
           return (
             <div className="relative h-full">
               <ProjectCard project={p} isMember={joinedProjects.includes(p.id)} linkState={returnState} />
-              {stat && (
-                <div className="pointer-events-none absolute right-3 top-4 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-bold text-amber-400 backdrop-blur-sm">
-                  <Star className="size-3.5 fill-amber-400 text-amber-400" />
-                  <span>{stat.avg.toFixed(1)}</span>
-                  <span className="font-medium text-slate-300">({stat.count})</span>
-                </div>
-              )}
             </div>
           )
         }}

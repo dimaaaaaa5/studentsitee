@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarClock, Check, ChevronDown, MapPin, MessageSquare, Plus, Send, Star, StickyNote, Trash2 } from 'lucide-react'
+import { CalendarClock, Check, ChevronDown, MapPin, MessageSquare, Plus, Send, StickyNote, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ReportButton } from '@/components/features/board/ReportDialog'
 import { PageHeader } from '@/components/layout'
@@ -15,10 +15,8 @@ import { useOnlineIds } from '@/hooks/useOnline'
 import { useQueryState } from '@/hooks/useQueryState'
 import { createBoardPost, deleteBoardPost, filterBoardPosts, getBoardPosts } from '@/services/boardService'
 import { openDirectConversation } from '@/services/messagesService'
-import { getRatingsMap, sortByRating } from '@/services/ratingsService'
 import { cn } from '@/utils/cn'
 import { formatRelative } from '@/utils/date'
-import ContentRating from '@/components/ContentRating'
 
 const CATEGORY_ENTRIES = Object.entries(BOARD_CATEGORIES)
 const CATEGORY_OPTIONS = CATEGORY_ENTRIES.map(([value, c]) => ({ value, label: c.label }))
@@ -181,7 +179,7 @@ function NewPostModal({ open, onClose, onCreated }) {
   )
 }
 
-function BoardCard({ post: p, ratingStat, canDelete, isMine, online, onDelete, onMessage }) {
+function BoardCard({ post: p, canDelete, isMine, online, onDelete, onMessage }) {
   const cat = BOARD_CATEGORIES[p.category] ?? BOARD_CATEGORIES.other
   const [confirm, setConfirm] = useState(false)
   return (
@@ -191,13 +189,6 @@ function BoardCard({ post: p, ratingStat, canDelete, isMine, online, onDelete, o
           {cat.short ?? cat.label}
         </Badge>
         <div className="flex items-center gap-2">
-          {ratingStat && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2 py-0.5 text-[11px] font-bold text-amber-400">
-              <Star className="size-3 fill-amber-400 text-amber-400" />
-              <span>{ratingStat.avg.toFixed(1)}</span>
-              <span className="font-medium text-slate-300">({ratingStat.count})</span>
-            </span>
-          )}
           <time dateTime={p.createdAt} className="text-xs text-subtle">
             {formatRelative(p.createdAt)}
           </time>
@@ -211,7 +202,6 @@ function BoardCard({ post: p, ratingStat, canDelete, isMine, online, onDelete, o
           items={[p.schedule && { icon: CalendarClock, label: p.schedule }, p.location && { icon: MapPin, label: p.location }, p.contact && { icon: Send, label: p.contact }]}
         />
       )}
-      <ContentRating targetType="board" targetId={p.id} targetTitle={p.title} />
       {/* Автор окремим рядком, дії під ним — вміщається навіть у вузькій картці (3 колонки). */}
       <div className="mt-auto pt-4">
         <div className="flex flex-col gap-2 border-t border-line pt-3">
@@ -265,20 +255,9 @@ export default function BoardPage() {
   const [mine, setMine] = useQueryState('mine')
   const [newOpen, setNewOpen] = useState(false)
   const [error, setError] = useState('')
-  const [ratingsMap, setRatingsMap] = useState({})
   const { data, loading } = useAsync(getBoardPosts)
   const [changes, setChanges] = useState({ added: [], removed: [] })
   const deferredQ = useDeferredValue(q)
-
-  useEffect(() => {
-    let active = true
-    getRatingsMap('board').then((map) => {
-      if (active) setRatingsMap(map)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
 
   const selectedCategories = useMemo(() => {
     if (!category || category === 'all') return []
@@ -292,9 +271,8 @@ export default function BoardPage() {
   const posts = useMemo(() => {
     const all = [...changes.added, ...(data ?? [])].filter((p) => !changes.removed.includes(p.id))
     const base = filterBoardPosts(all, { q: deferredQ, category: 'all', mine: mine === '1', userId: user.id })
-    const filtered = selectedCategories.length === 0 ? base : base.filter((p) => selectedCategories.includes(p.category))
-    return sortByRating(filtered, ratingsMap)
-  }, [data, changes, deferredQ, selectedCategories, mine, user.id, ratingsMap])
+    return selectedCategories.length === 0 ? base : base.filter((p) => selectedCategories.includes(p.category))
+  }, [data, changes, deferredQ, selectedCategories, mine, user.id])
 
   const remove = async (id) => {
     setChanges((c) => ({ ...c, removed: [...c.removed, id] }))
@@ -365,7 +343,6 @@ export default function BoardPage() {
             <BoardCard
               key={p.id}
               post={p}
-              ratingStat={ratingsMap[String(p.id)]}
               isMine={p.ownerId === user.id}
               canDelete={p.ownerId === user.id || user.isStaff}
               online={online.has(p.ownerId)}
