@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Mail } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthCard } from '@/components/features/auth/AuthCard'
+import { AccountTypePicker } from '@/components/features/profile/AccountTypePicker'
 import { CodeStep } from '@/components/features/auth/CodeStep'
 import { PasswordRules } from '@/components/features/auth/PasswordRules'
 import { Button, Checkbox, Field, Input, PasswordInput, Select, Stepper } from '@/components/ui'
@@ -66,6 +67,7 @@ function DetailsStep({ email }) {
     ...nameFromEmail(email),
     institute: detectedStudy.institute || '',
     department: detectedStudy.department || '',
+    accountType: 'student',
     group: '',
     password: '',
     confirm: '',
@@ -92,7 +94,7 @@ function DetailsStep({ email }) {
     if (values.firstName.trim().length < 2) found.firstName = 'Вкажіть ім’я.'
     if (values.lastName.trim().length < 2) found.lastName = 'Вкажіть прізвище.'
     if (!values.institute) found.institute = 'Оберіть ваш інститут.'
-    if (values.group.trim().length < 2) found.group = 'Вкажіть вашу групу (наприклад, ІР-14).'
+    if (values.accountType === 'student' && values.group.trim().length < 2) found.group = 'Вкажіть вашу групу (наприклад, ІР-14).'
     if (!isPasswordValid(values.password)) found.password = 'Пароль не відповідає вимогам.'
     if (values.confirm !== values.password) found.confirm = 'Паролі не збігаються.'
     if (!values.agree) found.agree = 'Потрібна згода з правилами спільноти.'
@@ -129,6 +131,8 @@ function DetailsStep({ email }) {
           {detectedStudy.year ? ` · ${detectedStudy.year} курс` : ''}
         </div>
       )}
+
+      <AccountTypePicker dark value={values.accountType} onChange={set('accountType')} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
@@ -171,7 +175,7 @@ function DetailsStep({ email }) {
           />
         </Field>
         <Input
-          label="Група"
+          label={values.accountType === 'teacher' ? 'Група (необов’язково)' : 'Група'}
           placeholder="ІР-14"
           value={values.group}
           onChange={(e) => set('group')(e.target.value.toUpperCase())}

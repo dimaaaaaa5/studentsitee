@@ -57,17 +57,22 @@ const MONTHS = [
   { key: "2026-10", label: "Жовтень", active: "bg-orange-400 text-slate-950 shadow-orange-400/40" },
   { key: "2026-11", label: "Листопад", active: "bg-rose-400 text-white shadow-rose-400/40" },
   { key: "2026-12", label: "Грудень", active: "bg-cyan-400 text-slate-950 shadow-cyan-400/40" },
-  { key: "2027-01", label: "Січень", active: "bg-blue-500 text-white shadow-blue-500/40" },
-  { key: "2027-02", label: "Лютий", active: "bg-indigo-500 text-white shadow-indigo-500/40" },
-  { key: "2027-03", label: "Березень", active: "bg-yellow-400 text-slate-950 shadow-yellow-400/40" },
-  { key: "2027-04", label: "Квітень", active: "bg-lime-400 text-slate-950 shadow-lime-400/40" },
-  { key: "2027-05", label: "Травень", active: "bg-emerald-500 text-white shadow-emerald-500/40" },
 ];
 
 const GRADE_SLOTS = 7;
 
 // Понеділок 1-го тижня семестру (чисельник)
 const SEMESTER_START = new Date("2026-09-07T00:00:00");
+
+// Розклад показуємо лише в межах поточного (осіннього) семестру.
+const SEMESTER_FIRST_DAY = "2026-09-01";
+const SEMESTER_LAST_DAY = "2026-12-31";
+
+function clampToSemester(iso) {
+  if (iso < SEMESTER_FIRST_DAY) return SEMESTER_FIRST_DAY;
+  if (iso > SEMESTER_LAST_DAY) return SEMESTER_LAST_DAY;
+  return iso;
+}
 
 function toISODate(date) {
   const y = date.getFullYear();
@@ -177,7 +182,8 @@ export default function Diary() {
     return saved === 1 || saved === 2 ? saved : 1;
   });
 
-  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [selectedDate, setSelectedDateRaw] = useState(() => clampToSemester(todayIso));
+  const setSelectedDate = (iso) => iso && setSelectedDateRaw(clampToSemester(iso));
   const [weekOverride, setWeekOverride] = useState(null);
   const [allSchedule, setAllSchedule] = useState([]);
   const [entries, setEntries] = useState({});
@@ -517,6 +523,8 @@ export default function Diary() {
                 <CalendarIcon className="w-4 h-4 text-purple-500 dark:text-cyan-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="date"
+                  min={SEMESTER_FIRST_DAY}
+                  max={SEMESTER_LAST_DAY}
                   value={selectedDate}
                   onChange={(e) => {
                     setSelectedDate(e.target.value);
@@ -549,7 +557,8 @@ export default function Diary() {
                 setSelectedDate(shiftDate(selectedDate, -7));
                 setWeekOverride(null);
               }}
-              className="p-2.5 rounded-2xl bg-white/80 hover:bg-white dark:bg-slate-900/70 dark:hover:bg-slate-800 border border-indigo-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:text-purple-600 dark:hover:text-cyan-300 transition-all active:scale-95 shrink-0 shadow-sm"
+              disabled={weekDays[0].iso <= SEMESTER_FIRST_DAY}
+              className="p-2.5 rounded-2xl bg-white/80 hover:bg-white dark:bg-slate-900/70 dark:hover:bg-slate-800 border border-indigo-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:text-purple-600 dark:hover:text-cyan-300 transition-all active:scale-95 shrink-0 shadow-sm disabled:opacity-40 disabled:pointer-events-none"
               title="Попередній тиждень"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -608,7 +617,8 @@ export default function Diary() {
                 setSelectedDate(shiftDate(selectedDate, 7));
                 setWeekOverride(null);
               }}
-              className="p-2.5 rounded-2xl bg-white/80 hover:bg-white dark:bg-slate-900/70 dark:hover:bg-slate-800 border border-indigo-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:text-purple-600 dark:hover:text-cyan-300 transition-all active:scale-95 shrink-0 shadow-sm"
+              disabled={weekDays[weekDays.length - 1].iso >= SEMESTER_LAST_DAY}
+              className="p-2.5 rounded-2xl bg-white/80 hover:bg-white dark:bg-slate-900/70 dark:hover:bg-slate-800 border border-indigo-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:text-purple-600 dark:hover:text-cyan-300 transition-all active:scale-95 shrink-0 shadow-sm disabled:opacity-40 disabled:pointer-events-none"
               title="Наступний тиждень"
             >
               <ChevronRight className="w-4 h-4" />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Save } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BackLink, PageHeader } from '@/components/layout'
+import { AccountTypePicker } from '@/components/features/profile/AccountTypePicker'
 import { AvatarEditor } from '@/components/features/profile/AvatarEditor'
 import { Button, Card, Field, Input, Select, TagInput, Textarea } from '@/components/ui'
 import { SKILL_SUGGESTIONS } from '@/constants/projects'
@@ -17,7 +18,7 @@ import {
 } from '@/constants/university'
 import { useAuth } from '@/hooks/useAuth'
 
-const FIELDS = ['firstName', 'lastName', 'institute', 'department', 'year', 'specialty', 'group', 'bio', 'skills', 'interests', 'telegram', 'phone', 'contactEmail', 'avatarTone', 'avatarUrl']
+const FIELDS = ['firstName', 'lastName', 'institute', 'department', 'year', 'specialty', 'group', 'bio', 'skills', 'interests', 'telegram', 'phone', 'contactEmail', 'avatarTone', 'avatarUrl', 'accountType']
 
 function Section({ title, description, children }) {
   return (
@@ -194,6 +195,8 @@ export default function ProfileEditPage() {
               className="sm:col-span-2"
             />
           </div>
+
+          <AccountTypePicker value={values.accountType || 'student'} onChange={set('accountType')} />
 
           <Input
             label="Група"

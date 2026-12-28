@@ -40,3 +40,9 @@ export function messagePreview(m) {
   if (m.attachment?.type?.startsWith('image/')) return '📷 Фото'
   return m.attachment ? `📎 ${m.attachment.name}` : ''
 }
+
+/** Тег біля імені в групі: «викладач» або «староста» (обидва, якщо збігаються). */
+export function groupTag(person, isStarosta) {
+  const tags = [person?.isTeacher && 'викладач', isStarosta && 'староста'].filter(Boolean)
+  return tags.length ? tags.join(' · ') : undefined
+}

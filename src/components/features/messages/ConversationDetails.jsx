@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useGroupStarosta } from '@/hooks/useGroupStarosta'
 import { MAX_GROUP_MEMBERS } from '@/services/messagesService'
 import { ConversationAvatar } from './ConversationAvatar'
+import { groupTag } from './conversationHelpers'
 import { AnonymousQuestions } from '../chat/AnonymousQuestions'
 import { GroupArchive } from '../chat/GroupArchive'
 import { StudentPicker } from './StudentPicker'
@@ -196,7 +197,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
             <li className="flex items-center gap-2.5 p-1.5 text-sm font-medium">
               <Avatar name={user.fullName} src={user.avatarUrl} tone={user.avatarTone} size="xs" />
               <span className="flex-1">Ви</span>
-              {starostaId === user.id && <span className="text-xs font-medium text-muted">староста</span>}
+              {groupTag(user, starostaId === user.id) && <span className="text-xs font-medium text-muted">{groupTag(user, starostaId === user.id)}</span>}
               {isOwner && <Crown className="size-4 text-amber-fg" role="img" aria-label="Автор групи" />}
             </li>
             {info.members.map((m) => (
@@ -204,7 +205,7 @@ export function ConversationDetails({ conversation, info, onClose, showHeader = 
                 <Link to={`/students/${m.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1.5 text-sm font-medium hover:bg-surface-2">
                   <Avatar name={m.fullName} src={m.avatarUrl} tone={m.avatarTone} size="xs" />
                   <span className="truncate">{m.fullName}</span>
-                  {starostaId === m.id && <span className="ml-auto shrink-0 text-xs font-medium text-muted">староста</span>}
+                  {groupTag(m, starostaId === m.id) && <span className="ml-auto shrink-0 text-xs font-medium text-muted">{groupTag(m, starostaId === m.id)}</span>}
                   {conversation.ownerId === m.id && <Crown className="size-4 shrink-0 text-amber-fg" role="img" aria-label="Автор групи" />}
                 </Link>
                 {isOwner && <IconButton icon={UserMinus} label={`Прибрати ${m.fullName}`} variant="ghost" size="sm" onClick={() => setRemoving(m)} />}

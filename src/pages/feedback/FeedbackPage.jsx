@@ -106,7 +106,6 @@ export default function FeedbackPage() {
               </span>
             }
           />
-          <p className="text-sm text-muted">Відгук не анонімний. Адміністратори й модератори бачитимуть твоє ім’я.</p>
           {error && <p role="alert" className="text-sm text-danger-fg">{error}</p>}
           <Button type="submit" leftIcon={Send} loading={sending} disabled={!valid} className="sm:self-end">
             {sending ? 'Надсилання…' : 'Надіслати відгук'}

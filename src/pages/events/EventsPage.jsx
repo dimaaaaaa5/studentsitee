@@ -38,7 +38,6 @@ import { plural } from '@/utils/format'
 const VIEWS = [
   { value: 'month', label: 'Місяць' },
   { value: 'week', label: 'Тиждень' },
-  { value: 'day', label: 'День' },
 ]
 
 const EVENT_TYPE_ENTRIES = Object.entries(EVENT_TYPES)
@@ -173,7 +172,9 @@ function DayEvents({ events, onOpen, isGoing, ratingsMap = {}, emptyText = 'По
 /** Події (slide 4): month / week / day calendar, filters, selected-day panel, upcoming list. */
 export default function EventsPage() {
   const { user } = useAuth()
-  const [view, setView] = useQueryState('view', 'month')
+  const [viewParam, setView] = useQueryState('view', 'month')
+  // Окремого перегляду «День» немає: події вибраного дня показані поруч із календарем.
+  const view = viewParam === 'week' ? 'week' : 'month'
   const [dateParam, setDateParam] = useQueryState('date', '')
   const [type, setType] = useQueryState('type', 'all')
   const [q, setQ] = useQueryState('q')
@@ -252,13 +253,12 @@ export default function EventsPage() {
 
   const step = (dir) => {
     if (view === 'month') select(addMonths(selected, dir))
-    else if (view === 'week') select(addDays(selected, dir * 7))
-    else select(addDays(selected, dir))
+    else select(addDays(selected, dir * 7))
   }
 
   const title =
-    view === 'month' ? formatMonthYear(selected) : view === 'week' ? formatWeekRange(startOfWeek(selected)) : formatLongDate(selected)
-  const unit = { month: 'місяць', week: 'тиждень', day: 'день' }[view]
+    view === 'month' ? formatMonthYear(selected) : formatWeekRange(startOfWeek(selected))
+  const unit = view === 'month' ? 'місяць' : 'тиждень'
 
   const aside = (
     <>
@@ -348,11 +348,6 @@ export default function EventsPage() {
           )}
           {view === 'week' && (
             <CalendarWeek weekStart={startOfWeek(selected)} selected={selected} eventsByDay={eventsByDay} onSelectDay={select} onOpenEvent={openEvent} isGoing={isGoing} />
-          )}
-          {view === 'day' && (
-            <div className={cn('grid gap-3 @2xl:grid-cols-2')}>
-              <DayEvents events={dayEvents} onOpen={openEvent} isGoing={isGoing} ratingsMap={ratingsMap} />
-            </div>
           )}
 
           <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label="Легенда">

@@ -1,3 +1,4 @@
+import { GraduationCap, Presentation } from 'lucide-react'
 import { Avatar, Badge, Card } from '@/components/ui'
 import { tone as getTone } from '@/constants/theme'
 import { formatStudyYear, getInstitute } from '@/constants/university'
@@ -19,8 +20,11 @@ export function ProfileHeader({ profile: p, actions, online }) {
         <h1 className="mt-4 text-title">{p.fullName}</h1>
         <p className="mt-1 text-muted">{p.specialty || 'Спеціальність не вказано'}</p>
         <div className="mt-3 flex flex-wrap gap-2">
+          <Badge tone={p.isTeacher ? 'green' : 'violet'} icon={p.isTeacher ? Presentation : GraduationCap}>
+            {p.isTeacher ? 'Викладач' : 'Студент'}
+          </Badge>
           {institute && <Badge tone="primary">{institute.short}</Badge>}
-          <Badge variant="outline">{formatStudyYear(p.year)}</Badge>
+          {!p.isTeacher && <Badge variant="outline">{formatStudyYear(p.year)}</Badge>}
           {p.group && <Badge variant="outline">{p.group}</Badge>}
         </div>
         {p.bio && <p className="mt-4 max-w-2xl leading-relaxed text-fg/90">{p.bio}</p>}

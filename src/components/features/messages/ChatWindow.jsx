@@ -9,7 +9,7 @@ import { findStudent } from '@/services/studentsService'
 import { ChatComposer } from '../chat/ChatComposer'
 import { ChatMessageList } from '../chat/ChatMessageList'
 import { ConversationAvatar } from './ConversationAvatar'
-import { authorName } from './conversationHelpers'
+import { authorName, groupTag } from './conversationHelpers'
 
 /** Header + history + composer for one conversation. */
 export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggleDetails }) {
@@ -39,7 +39,7 @@ export function ChatWindow({ store, conversation: c, info, detailsOpen, onToggle
         messages={c.messages}
         isMine={(m) => m.authorId === 'me'}
         getAuthorName={info.isGroup ? (m) => authorName(m.authorId) : undefined}
-        getAuthorTag={info.isGroup ? (m) => (m.authorId === starostaId ? 'староста' : undefined) : undefined}
+        getAuthorTag={info.isGroup ? (m) => groupTag(m.authorId === 'me' ? user : findStudent(m.authorId), m.authorId === starostaId) : undefined}
         isRead={(m) => isReadByOthers(c, m)}
         reactions={{
           choices: REACTIONS,

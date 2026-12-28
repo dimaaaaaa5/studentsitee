@@ -53,7 +53,7 @@ export function requireUserId() {
 }
 
 export const PROFILE_COLUMNS =
-  'id, email, first_name, last_name, institute, department, year, specialty, group_code, bio, skills, interests, telegram, phone, contact_email, avatar_tone, avatar_url, role, blocked_at, blocked_reason, created_at'
+  'id, email, first_name, last_name, institute, department, year, specialty, group_code, bio, skills, interests, telegram, phone, contact_email, avatar_tone, avatar_url, role, account_type, blocked_at, blocked_reason, created_at'
 
 /** Database row → the shape the pages use. */
 export function toProfile(p) {
@@ -82,6 +82,9 @@ export function toProfile(p) {
     avatarTone: p.avatar_tone,
     avatarUrl: p.avatar_url,
     role: p.role,
+    // «Студент» або «Викладач» — обирається при реєстрації.
+    accountType: p.account_type ?? 'student',
+    isTeacher: p.account_type === 'teacher',
     isStaff: p.role === 'moderator' || p.role === 'admin',
     isAdmin: p.role === 'admin',
     blockedAt: p.blocked_at ?? null,
@@ -237,6 +240,7 @@ export async function completeRegistration({
   group,
   year,
   specialty,
+  accountType = 'student',
 }) {
   if (!isPasswordValid(password)) throw new AuthError('weak-password', 'Пароль не відповідає вимогам.')
   const userId = await sessionUserId()
@@ -261,6 +265,7 @@ export async function completeRegistration({
     .update({
       ...names,
       avatar_tone: TONES[Math.floor(Math.random() * TONES.length)],
+      account_type: accountType === 'teacher' ? 'teacher' : 'student',
       ...(resolvedInstitute && { institute: resolvedInstitute, department: resolvedDepartment }),
       ...(resolvedGroup && { group_code: resolvedGroup }),
       ...(resolvedSpecialty && { specialty: resolvedSpecialty }),
@@ -302,6 +307,7 @@ const PROFILE_FIELDS = {
   contactEmail: 'contact_email',
   avatarTone: 'avatar_tone',
   avatarUrl: 'avatar_url',
+  accountType: 'account_type',
 }
 
 const AVATARS = 'avatars'
